@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[repliesRange]=0..10` — number of replies (comment_count also counts the first post).
- */
 class RepliesRangeFilter extends AbstractRangeFilter
 {
     public function getFilterKey(): string

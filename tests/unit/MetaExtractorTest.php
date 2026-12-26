@@ -8,10 +8,6 @@ use PHPUnit\Framework\TestCase;
 use TryHackX\HomepageBlocks\Meta\ExtractorConfig;
 use TryHackX\HomepageBlocks\Meta\MetaExtractor;
 
-/**
- * The Advanced Filters index parser. Fixtures are trimmed copies of real release posts
- * (movie-generator template + MediaInfo dumps + older hand-written posts).
- */
 class MetaExtractorTest extends TestCase
 {
     private const GIB = 1024 ** 3;
@@ -68,7 +64,6 @@ class MetaExtractorTest extends TestCase
     #[Test]
     public function the_formatter_xml_is_read_as_plain_text(): void
     {
-        // [b]Rozmiar:[/b] 609,87 GiB, [b]Czas trwania:[/b] \~44 min — as stored by Flarum.
         $xml = '<r><B><s>[b]</s>Rok premiery:<e>[/b]</e></B> 2004 - 2012, <B><s>[b]</s>Serial:<e>[/b]</e></B> TV Series<br/>' . "\n"
             . '<B><s>[b]</s>Rozmiar:<e>[/b]</e></B> 609,87 GiB, <B><s>[b]</s>Czas trwania:<e>[/b]</e></B> <ESC><s>\</s>~</ESC>44 min 6 s</r>';
 
@@ -83,7 +78,6 @@ class MetaExtractorTest extends TestCase
     #[Test]
     public function literal_markup_is_ignored(): void
     {
-        // A forum without the BBCode / Markdown extensions keeps the markers as text.
         $post = "[b]Serial:[/b] TV Series\n**Rozmiar:** 26 GiB, [b]Czas trwania:[/b] \\~51 min\n[color=red]Sezony:[/color] 1-2";
 
         $meta = $this->extractor(['size_sources' => 'post'])->extract('Utopia', $post);
@@ -131,7 +125,7 @@ class MetaExtractorTest extends TestCase
         $xml = '<r>Rozmiar: 264.97 GiB<br/>' . "\n" . $magnet . '</r>';
         $title = 'The Looney Tunes Show (1930 - 2023) [265 GiB]';
 
-        $meta = $this->extractor()->extract($title, $xml); // default: magnet, post, title
+        $meta = $this->extractor()->extract($title, $xml);
         $this->assertSame(['magnet', 284515691376], [$meta['size_source'], $meta['size_bytes']]);
 
         $meta = $this->extractor(['size_sources' => 'title,post'])->extract($title, $xml);
@@ -223,7 +217,7 @@ class MetaExtractorTest extends TestCase
 
         $noPattern = $this->extractor(['series_from_pattern' => '0', 'seasons_from_pattern' => '0']);
         $meta = $noPattern->extract('Rick i Morty', "Rozmiar: 1 GB\nRick.and.Morty.S07E01.mkv");
-        $this->assertSame([0, null], [$meta['is_series'], $meta['seasons']]);
+        $this->assertSame([null, null], [$meta['is_series'], $meta['seasons']], 'a size alone does not make a film');
     }
 
     #[Test]
@@ -247,11 +241,9 @@ class MetaExtractorTest extends TestCase
         $this->assertSame([1985, 1991], MetaExtractor::yearRange('1985–1991'));
         $this->assertSame([null, null], MetaExtractor::yearRange('Nie znaleziono daty premiery.'));
 
-        // Junk label → the title's "(2024-)" (still running).
         $meta = $x->extract('Beast Games (2024-) [5.48 GiB]', 'Rok premiery: Nie znaleziono daty premiery., Kategoria wiekowa: 2024–');
         $this->assertSame([2024, MetaExtractor::ONGOING], [$meta['year_start'], $meta['year_end']]);
 
-        // The label names one year of a trilogy, the title the whole span → union.
         $meta = $x->extract('The Naked Gun Trylogia (1988 - 1994) [7,84 GiB]', 'Rok premiery: 1988');
         $this->assertSame([1988, 1994], [$meta['year_start'], $meta['year_end']]);
 
@@ -290,5 +282,59 @@ class MetaExtractorTest extends TestCase
         $this->assertSame(['Rozmiar', 'size'], ExtractorConfig::list(" Rozmiar: ,size\n Size ,, "));
         $this->assertCount(30, ExtractorConfig::list(implode(',', array_map(fn ($i) => 'L' . $i, range(1, 50)))));
         $this->assertSame([], ExtractorConfig::list(str_repeat('x', 61)));
+    }
+
+    #[Test]
+    public function a_season_in_the_title_is_a_series(): void
+    {
+        $x = $this->extractor();
+        foreach (['Breaking Bad S01 1080p [20 GB]' => 1, 'Breaking Bad Season 1-5 [20 GB]' => 5, 'Serial S01-S03 [9 GB]' => 3, 'Serial Sezon 2 [9 GB]' => 2, 'Show S12 complete 720p [9 GB]' => 12] as $title => $seasons) {
+            $meta = $x->extract($title, '');
+            $this->assertSame([1, $seasons], [$meta['is_series'], $meta['seasons']], $title);
+        }
+        foreach (['Galaxy S24 Ultra firmware [2 GB]', 'Galaxy S10 ROM [2 GB]', 'S.W.A.T. (2017) [2 GB]', "Ocean's 11 (2001) [2 GB]", 'Sezon na misia (2006) [2 GB]'] as $title) {
+            $this->assertNotSame(1, $x->extract($title, '')['is_series'], $title);
+        }
+    }
+
+    #[Test]
+    public function games_software_and_music_are_not_films(): void
+    {
+        $x = $this->extractor();
+        $kind = fn (string $title, string $post = '') => $x->extract($title, $post)['is_series'];
+
+        $this->assertNull($kind('Cyberpunk 2077 [70 GB]'));
+        $this->assertNull($kind('Ubuntu 26.04 LTS', 'Size: 5 GB'));
+        $this->assertNull($kind('Album (2020)', "Type: Music\nSize: 300 MB\nDuration: 45:30"));
+        $this->assertNull($kind('Poradnik WiFi (2024)'));
+        $this->assertSame(0, $kind('Film (2019) [12 GB]'));
+        $this->assertSame(0, $kind('Film [12 GB]', 'IMDb 7.1/10'));
+        $this->assertSame(0, $kind('Bohemian Rhapsody (2018) [12 GB]', 'Rodzaj: Biograficzny, Dramat, Muzyka'), 'only the first word of the field says what it is');
+    }
+
+    #[Test]
+    public function a_field_that_says_film_wins_over_a_season_in_the_title(): void
+    {
+        $x = $this->extractor();
+        foreach (['Typ: Film', 'Serial: Movie', 'Serial: Video'] as $post) {
+            $meta = $x->extract('Sezon na misia 2 / Open Season 2 (2008) [1.2 GB]', $post);
+            $this->assertSame([0, null], [$meta['is_series'], $meta['seasons']], $post);
+        }
+        $this->assertSame(1, $x->extract('Breaking Bad S01 [20 GB]', 'Rodzaj: Dramat')['is_series']);
+    }
+
+    #[Test]
+    public function numbers_are_read_the_way_people_write_them(): void
+    {
+        $x = $this->extractor();
+        $size = fn (string $title, string $post = '') => $x->extract($title, $post)['size_bytes'];
+
+        $this->assertSame(700 * 1024 ** 2, $size('Toy Story 3 700 MB'));
+        $this->assertSame((int) round(1234.5 * 1024 ** 2), $size('Film [1 234,5 MB]'));
+        $this->assertSame(1234 * 1024 ** 2, $size('t', 'Size: 1,234 MB'));
+        $this->assertSame((int) round(1.234 * self::GIB), $size('t', 'Size: 1,234 GB'));
+        $episodes = fn (string $value) => $x->extract('t', 'Epizody: ' . $value)['episodes'];
+        $this->assertSame([24, 10, 24, 176, 2016], [$episodes('1-24'), $episodes('1 - 10 z 10'), $episodes('24/24'), $episodes('176'), $episodes('2016 (2005-2026)')]);
+        $this->assertSame([46, 105, 105, 91], [MetaExtractor::durationMinutes('45:30'), MetaExtractor::durationMinutes('1:45'), MetaExtractor::durationMinutes('01:45:00'), MetaExtractor::durationMinutes('90:45')]);
     }
 }

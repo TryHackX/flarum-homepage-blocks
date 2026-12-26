@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[episodesRange]=..20` — number of episodes (index).
- */
 class EpisodesRangeFilter extends AbstractMetaRangeFilter
 {
     public function getFilterKey(): string

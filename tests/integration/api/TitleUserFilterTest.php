@@ -8,11 +8,6 @@ use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
 use PHPUnit\Framework\Attributes\Test;
 
-/**
- * filter[title] / filter[user] (LIKE '%…%') take what was typed literally — `%`, `_`
- * and `\` included — on every database (Search\LikeContains: `escape '!'`; SQLite has
- * no default escape character, MySQL/PostgreSQL treat a backslash as one).
- */
 class TitleUserFilterTest extends TestCase
 {
     protected function setUp(): void
@@ -45,7 +40,17 @@ class TitleUserFilterTest extends TestCase
         ]);
     }
 
-    /** Ids the discussion list returns for this filter (as a guest). */
+    protected function tearDown(): void
+    {
+        $schema = $this->database()->getSchemaBuilder();
+        if ($schema->hasColumn('users', 'nickname')) {
+            $schema->table('users', fn ($table) => $table->dropColumn('nickname'));
+            $this->database()->table('discussions')->delete();
+            $this->database()->table('users')->whereIn('id', [3, 4])->delete();
+        }
+        parent::tearDown();
+    }
+
     protected function ids(array $filter): array
     {
         $response = $this->send($this->request('GET', '/api/discussions')->withQueryParams(['filter' => $filter]));
@@ -74,8 +79,57 @@ class TitleUserFilterTest extends TestCase
     }
 
     #[Test]
-    public function fewer_than_three_characters_never_filter(): void
+    public function one_character_never_filters_and_two_do(): void
     {
-        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 8], $this->ids(['title' => '1%']));
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 8], $this->ids(['title' => '1']));
+        $this->assertSame([], $this->ids(['title' => '1%']), 'two characters are searched, % literally');
+        $this->assertSame([3, 4, 7, 8], $this->ids(['title' => 'wo']));
+    }
+
+    #[Test]
+    public function a_nickname_shown_on_the_list_finds_its_topics(): void
+    {
+        $this->app();
+        $schema = $this->database()->getSchemaBuilder();
+        if (! $schema->hasColumn('users', 'nickname')) {
+            $schema->table('users', fn ($table) => $table->string('nickname', 150)->nullable());
+        }
+        $this->database()->table('users')->where('id', 3)->update(['nickname' => 'Kasia']);
+        $extensions = new class($this->app()->getContainer()->make(\Flarum\Extension\ExtensionManager::class)) extends \Flarum\Extension\ExtensionManager {
+            public function __construct(private \Flarum\Extension\ExtensionManager $real)
+            {
+            }
+
+            public function isEnabled($extension): bool
+            {
+                return $extension === 'flarum-nicknames' || $this->real->isEnabled($extension);
+            }
+        };
+        $this->app()->getContainer()->when(\TryHackX\HomepageBlocks\Search\UserFilter::class)->needs(\Flarum\Extension\ExtensionManager::class)->give(fn () => $extensions);
+        $query = function (string $value, bool $negate) use ($extensions) {
+            $state = new \Flarum\Search\Database\DatabaseSearchState(new \Flarum\User\Guest(), false);
+            $state->setQuery(Discussion::query());
+            (new \TryHackX\HomepageBlocks\Search\UserFilter($extensions))->filter($state, $value, $negate);
+
+            return $state->getQuery()->orderBy('id')->pluck('id')->all();
+        };
+
+        $this->assertSame([1, 2, 3], $query('kasia', false));
+        $this->assertSame([1, 2, 3], $query('per_cent', false));
+        $this->assertSame([4, 5, 6, 7, 8], $query('kasia', true), 'people without a nickname stay');
+    }
+
+    #[Test]
+    public function today_can_start_at_the_visitors_midnight(): void
+    {
+        $quarter = intdiv(time(), 900) * 900;
+        $this->database()->table('discussions')->where('id', '<=', 4)->update(['created_at' => Carbon::createFromTimestamp($quarter - 7200)]);
+        $since = fn (int $ago) => $this->ids(['dateInterval' => 'since:' . ($quarter - $ago)]);
+
+        $this->assertSame([5, 6, 7, 8], $since(3600));
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 8], $since(10800));
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 8], $this->ids(['dateInterval' => 'since:' . ($quarter - 200 * 3600)]), 'older than two days is ignored');
+        $this->assertTrue(\TryHackX\HomepageBlocks\Search\FacetCounter::isCacheable(['dateInterval' => 'since:' . ($quarter - 3600)]));
+        $this->assertFalse(\TryHackX\HomepageBlocks\Search\FacetCounter::isCacheable(['dateInterval' => 'since:' . ($quarter - 3601)]));
     }
 }

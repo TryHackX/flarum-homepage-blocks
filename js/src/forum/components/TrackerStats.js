@@ -1,301 +1,155 @@
-import Component from 'flarum/common/Component';
 import app from 'flarum/forum/app';
+import Component from 'flarum/common/Component';
+import Button from 'flarum/common/components/Button';
+import Icon from 'flarum/common/components/Icon';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
-import { transStr } from '../utils/trans';
+import { ask, refreshEvery, sources } from '../utils/stats';
+import { forumText, libText } from '../../common/trans';
 
-/**
- * TrackerStats component.
- *
- * Uses app.homepageStatsCache to persist data across collapse/expand cycles.
- * Internal stats load first (fast DB query), external stats load below (via the
- * cached PHP backend that fetches the native OpenTracker XML).
- * External stats auto-refresh every N seconds (configurable).
- */
+const FORUM = [
+  ['topics', 'fas fa-comments', 'discussions'],
+  ['users', 'fas fa-users', 'users'],
+  ['magnets', 'fas fa-magnet', 'magnets'],
+  ['downloads', 'fas fa-download', 'magnet_clicks'],
+  ['views', 'fas fa-eye', 'total_views'],
+];
+
+const TRACKER = [
+  ['torrents', 'fas fa-database', 'torrents'],
+  ['seeds', 'fas fa-arrow-up', 'seeds'],
+  ['leechers', 'fas fa-arrow-down', 'leechers'],
+  ['peers', 'fas fa-exchange-alt', 'peers'],
+  ['completed', 'fas fa-check-circle', 'completed'],
+];
+
 export default class TrackerStats extends Component {
-    oninit(vnode) {
-        super.oninit(vnode);
+  oninit(vnode) {
+    super.oninit(vnode);
+    this.whenVisible = () => !document.hidden && this.late && this.refresh();
+    document.addEventListener('visibilitychange', this.whenVisible);
 
-        // Initialize global cache if not exists
-        if (!app.homepageStatsCache) {
-            app.homepageStatsCache = {
-                internalStats: null,
-                externalStats: null,
-                internalLoaded: false,
-                externalLoaded: false,
-            };
-        }
+    if (sources.forum.on() && sources.forum.state !== 'ready') ask(sources.forum);
+    if (sources.tracker.on()) this.plan(Math.max(0, sources.tracker.asked + refreshEvery() - Date.now()));
+  }
 
-        this.destroyed = false;
+  onremove(vnode) {
+    super.onremove(vnode);
+    clearTimeout(this.timer);
+    document.removeEventListener('visibilitychange', this.whenVisible);
+    this.gone = true;
+  }
 
-        const cache = app.homepageStatsCache;
-        const internalEnabled = app.forum.attribute('tryhackx-homepage-blocks.stats_enabled');
-        const externalEnabled = app.forum.attribute('tryhackx-homepage-blocks.external_stats_enabled');
+  plan(wait) {
+    clearTimeout(this.timer);
+    this.late = false;
+    this.timer = setTimeout(() => {
+      if (document.hidden) this.late = true;
+      else this.refresh();
+    }, wait);
+  }
 
-        // Load internal stats only if not already cached
-        if (internalEnabled !== false && !cache.internalLoaded) {
-            this.loadInternalStats();
-        }
+  async refresh() {
+    this.late = false;
+    clearTimeout(this.timer);
 
-        // Load external stats only if not already cached, or start refresh cycle
-        if (externalEnabled) {
-            if (!cache.externalLoaded) {
-                this.loadExternalStats();
-            } else {
-                // Already have data — schedule next refresh
-                this.scheduleRefresh(this.getRefreshInterval());
-            }
-        }
-    }
+    const wait = await ask(sources.tracker);
 
-    onremove() {
-        this.destroyed = true;
-        if (this._refreshTimer) {
-            clearTimeout(this._refreshTimer);
-            this._refreshTimer = null;
-        }
-        if (this._onVisible) {
-            document.removeEventListener('visibilitychange', this._onVisible);
-            this._onVisible = null;
-        }
-    }
+    if (wait !== null && !this.gone) this.plan(wait);
+  }
 
-    getRefreshInterval() {
-        return Math.max(1, Number(app.forum.attribute('tryhackx-homepage-blocks.external_stats_refresh') || 5)) * 1000;
-    }
+  view() {
+    const { forum, tracker } = sources;
 
-    view() {
-        const internalEnabled = app.forum.attribute('tryhackx-homepage-blocks.stats_enabled');
-        const externalEnabled = app.forum.attribute('tryhackx-homepage-blocks.external_stats_enabled');
+    return (
+      <div className="TrackerStats">
+        <strong className="TrackerStats-title">{app.forum.attribute('tryhackx-homepage-blocks.stats_title') || libText('stats_title')}</strong>
+        {forum.on()
+          ? this.group(
+              'stats_internal_label',
+              forum,
+              () => [...FORUM.map((tile) => this.tile(tile, forum.data)), this.rating(forum.data)],
+              () => ask(forum)
+            )
+          : null}
+        {forum.on() && tracker.on() ? <div className="TrackerStats-divider" /> : null}
+        {tracker.on()
+          ? this.group(
+              'stats_external_label',
+              tracker,
+              () => [...TRACKER.map((tile) => this.tile(tile, tracker.data)), this.uptime(tracker.data)],
+              () => this.refresh()
+            )
+          : null}
+      </div>
+    );
+  }
 
-        if (internalEnabled === false && !externalEnabled) {
-            return null;
-        }
+  group(label, { state }, tiles, retry) {
+    const content = {
+      new: () => (
+        <div className="TrackerStats-loading">
+          <LoadingIndicator size="small" display="inline" />
+          <span>{forumText('stats_loading')}</span>
+        </div>
+      ),
+      ready: () => <div className="TrackerStats-grid">{tiles()}</div>,
+      none: () => <div className="TrackerStats-note">{forumText('stats_none')}</div>,
+      error: () => (
+        <div className="TrackerStats-note">
+          <span>{forumText('stats_error')}</span>
+          <Button className="Button Button--link" onclick={retry}>
+            {forumText('stats_retry')}
+          </Button>
+        </div>
+      ),
+    };
 
-        const cache = app.homepageStatsCache;
-        const title = app.forum.attribute('tryhackx-homepage-blocks.stats_title') || 'Current tracker statistics:';
+    return (
+      <>
+        <div className="TrackerStats-sectionLabel">{forumText(label)}</div>
+        {content[state]()}
+      </>
+    );
+  }
 
-        const internalLabel = transStr('tryhackx-homepage-blocks.forum.stats_internal_label');
-        const externalLabel = transStr('tryhackx-homepage-blocks.forum.stats_external_label');
+  tile([name, icon, key], data) {
+    return data[key] === null || data[key] === undefined ? null : this.item(name, icon, compact(data[key]), full(data[key]));
+  }
 
-        return m('div', { className: 'TrackerStats' }, [
-            m('div', { className: 'TrackerStats-title' }, [
-                m('strong', title),
-            ]),
+  rating(data) {
+    return data.rated_count > 0 ? this.item('avg_rating', 'fas fa-star', forumText('stats_of_five', { rating: full(data.avg_rating) })) : null;
+  }
 
-            // Internal database stats (loads first, fast)
-            internalEnabled !== false ? [
-                m('div', { className: 'TrackerStats-sectionLabel' }, internalLabel),
-                this.renderInternalStats(cache),
-            ] : null,
+  uptime(data) {
+    return data.uptime ? this.item('uptime', 'fas fa-clock', duration(data.uptime)) : null;
+  }
 
-            // Divider between internal and external
-            internalEnabled !== false && externalEnabled
-                ? m('div', { className: 'TrackerStats-divider' })
-                : null,
+  item(name, icon, value, title) {
+    return (
+      <div className="TrackerStats-item" title={title === value ? undefined : title}>
+        <Icon name={icon} />
+        <span className="TrackerStats-value">{value}</span>
+        <span className="TrackerStats-label">{forumText('stats_' + name)}</span>
+      </div>
+    );
+  }
+}
 
-            // External tracker stats (OpenTracker) - loads below
-            externalEnabled ? [
-                m('div', { className: 'TrackerStats-sectionLabel' }, externalLabel),
-                this.renderExternalStats(cache),
-            ] : null,
-        ]);
-    }
+function format(number, options) {
+  try {
+    return new Intl.NumberFormat(app.translator.getLocale() || undefined, options).format(number);
+  } catch {
+    return String(number);
+  }
+}
 
-    renderInternalStats(cache) {
-        if (!cache.internalLoaded) {
-            return m('div', { className: 'TrackerStats-loading' }, [
-                m(LoadingIndicator, { size: 'small' }),
-                m('span', ' ' + transStr('tryhackx-homepage-blocks.forum.stats_loading')),
-            ]);
-        }
+const full = (number) => format(Number(number), { maximumFractionDigits: 2 });
+const compact = (number) => (Number(number) < 10000 ? full(number) : format(Number(number), { notation: 'compact', maximumFractionDigits: 1 }));
 
-        if (!cache.internalStats) return null;
+function duration(seconds) {
+  const [days, hours, minutes] = [Math.floor(seconds / 86400), Math.floor((seconds % 86400) / 3600), Math.floor((seconds % 3600) / 60)];
 
-        const s = cache.internalStats;
-        return m('div', { className: 'TrackerStats-grid' }, [
-            this.renderStat('fas fa-film', s.discussions, 'tryhackx-homepage-blocks.forum.stats_torrents'),
-            this.renderStat('fas fa-users', s.users, 'tryhackx-homepage-blocks.forum.stats_users'),
-            this.renderStat('fas fa-magnet', s.magnets, 'tryhackx-homepage-blocks.forum.stats_magnets'),
-            this.renderStat('fas fa-download', s.magnet_clicks, 'tryhackx-homepage-blocks.forum.stats_downloads'),
-            this.renderStat('fas fa-eye', s.total_views, 'tryhackx-homepage-blocks.forum.stats_views'),
-            s.rated_count > 0
-                ? this.renderStat('fas fa-star', s.avg_rating + ' / 5', 'tryhackx-homepage-blocks.forum.stats_avg_rating')
-                : null,
-        ]);
-    }
+  if (days) return forumText('uptime_days', { days, hours });
 
-    renderExternalStats(cache) {
-        if (!cache.externalLoaded && !cache.externalStats) {
-            return m('div', { className: 'TrackerStats-loading TrackerStats-external' }, [
-                m(LoadingIndicator, { size: 'small' }),
-                m('span', ' ' + transStr('tryhackx-homepage-blocks.forum.stats_loading_external')),
-            ]);
-        }
-
-        if (!cache.externalStats) return null;
-
-        const s = cache.externalStats;
-        return m('div', { className: 'TrackerStats-grid TrackerStats-external' }, [
-            this.renderStat('fas fa-database', s.torrents, 'tryhackx-homepage-blocks.forum.stats_torrents'),
-            this.renderStat('fas fa-arrow-up', s.seeds, 'tryhackx-homepage-blocks.forum.stats_seeds'),
-            this.renderStat('fas fa-arrow-down', s.leechers, 'tryhackx-homepage-blocks.forum.stats_leechers'),
-            this.renderStat('fas fa-exchange-alt', s.peers, 'tryhackx-homepage-blocks.forum.stats_peers'),
-            this.renderStat('fas fa-check-circle', s.completed, 'tryhackx-homepage-blocks.forum.stats_completed'),
-            s.uptime !== undefined
-                ? this.renderStat('fas fa-clock', this.formatUptime(s.uptime), 'tryhackx-homepage-blocks.forum.stats_uptime')
-                : null,
-        ]);
-    }
-
-    renderStat(iconClass, value, labelKey) {
-        return m('div', { className: 'TrackerStats-item' }, [
-            m('i', { className: iconClass }),
-            m('span', { className: 'TrackerStats-value' }, this.formatNumber(value)),
-            m('span', { className: 'TrackerStats-label' }, app.translator.trans(labelKey)),
-        ]);
-    }
-
-    formatNumber(num) {
-        if (typeof num === 'string' && isNaN(num)) return num;
-        const n = Number(num);
-        if (isNaN(n)) return String(num || 0);
-        if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
-        if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
-        return String(n);
-    }
-
-    formatUptime(seconds) {
-        const s = Number(seconds);
-        if (isNaN(s)) return String(seconds);
-        const days = Math.floor(s / 86400);
-        const hours = Math.floor((s % 86400) / 3600);
-        const mins = Math.floor((s % 3600) / 60);
-        if (days > 0) return days + 'd ' + hours + 'h';
-        if (hours > 0) return hours + 'h ' + mins + 'm';
-        return mins + 'm';
-    }
-
-    // ────────────── Data loading ──────────────
-
-    async performStatsRequest(query) {
-        let url = app.forum.attribute('apiUrl') + '/tryhackx/homepage/stats';
-        if (query) url += query;
-        // Statystyki nie są bramkowane (pasywne, cache'owane po stronie serwera).
-        // Odświeżanie w tle nigdy nie pokazuje alertu: domyślna obsługa błędów Flarum
-        // dokładała czerwony alert przy KAŻDYM nieudanym odpytaniu (np. 503 w trybie
-        // konserwacji co kilka sekund). Błąd i tak ląduje w konsoli (catch wyżej).
-        return app.request({ method: 'GET', url, errorHandler: () => {} });
-    }
-
-    async loadInternalStats() {
-        try {
-            const response = await this.performStatsRequest('');
-            app.homepageStatsCache.internalStats = response.data;
-        } catch (e) {
-            console.error('[HomepageBlocks] Failed to load internal stats:', e);
-        }
-        app.homepageStatsCache.internalLoaded = true;
-        m.redraw();
-    }
-
-    async loadExternalStats() {
-        if (this.destroyed) return;
-
-        const cache = app.homepageStatsCache;
-        const refreshInterval = this.getRefreshInterval();
-        const startTime = Date.now();
-
-        try {
-            // Statystyki liczy i cache'uje backend PHP (natywny OpenTracker XML).
-            // Pierwsze zimne pobranie bywa wolne (duży tracker), kolejne są
-            // natychmiastowe ze wspólnego cache.
-            const response = await this.performStatsRequest('?source=external');
-
-            if (response && response.external) {
-                const ext = response.external;
-                // Leechers liczy backend (peers − seeds). Fallback wylicza to samo po
-                // stronie klienta, gdyby serwowano starszy wpis cache bez tego pola.
-                const leechers =
-                    ext.leechers != null
-                        ? ext.leechers
-                        : Math.max(0, Number(ext.peers || 0) - Number(ext.seeds || 0));
-                cache.externalStats = {
-                    torrents: ext.torrents || 0,
-                    seeds: ext.seeds || 0,
-                    leechers: leechers,
-                    peers: ext.peers || 0,
-                    completed: ext.completed || 0,
-                    uptime: ext.uptime || 0,
-                };
-                cache.externalLoaded = true;
-                cache.externalPendingSince = null;
-            } else if (response && response.external_pending && !cache.externalStats) {
-                // Backend rozgrzewa cache (jeden worker pobiera od trackera). Trzymaj
-                // spinner i dopytuj częściej, aż cache się zapełni — ZAMIAST gasić loader
-                // po kilku sekundach (to był główny objaw: znikające „Loading…").
-                if (!cache.externalPendingSince) cache.externalPendingSince = startTime;
-                if (Date.now() - cache.externalPendingSince < this.getPendingGiveUpMs()) {
-                    m.redraw();
-                    if (!this.destroyed) this.scheduleRefresh(Math.min(refreshInterval, 3000));
-                    return;
-                }
-                // Zbyt długo bez danych → tracker prawdopodobnie niedostępny; przestań
-                // kręcić spinnerem (dalej cicho dopytujemy — dane wrócą, gdy tracker wróci).
-                cache.externalLoaded = true;
-            } else {
-                // {external:null} bez „pending" = źródło wyłączone / brak URL.
-                cache.externalLoaded = true;
-                cache.externalPendingSince = null;
-            }
-        } catch (e) {
-            console.error('[HomepageBlocks] Failed to load external stats:', e);
-            cache.externalLoaded = true;
-        }
-
-        m.redraw();
-
-        // Smart refresh: nie odświeżaj częściej niż interwał; jeśli żądanie trwało
-        // dłużej — odśwież od razu (ale nie szybciej niż 500 ms).
-        if (!this.destroyed) {
-            const elapsed = Date.now() - startTime;
-            const remaining = Math.max(500, refreshInterval - elapsed);
-            this.scheduleRefresh(remaining);
-        }
-    }
-
-    // Jak długo najdłużej trzymać spinner „pending", zanim uznamy tracker za
-    // niedostępny. = serwerowy max_time + bufor: po tym czasie single-flight albo
-    // zapełnił cache (mamy dane), albo padł — nie ma sensu kręcić w nieskończoność.
-    getPendingGiveUpMs() {
-        const maxTime = Number(app.forum.attribute('tryhackx-homepage-blocks.external_stats_max_time') || 30);
-        return Math.max(15000, (maxTime + 20) * 1000);
-    }
-
-    scheduleRefresh(delay) {
-        if (this.destroyed) return;
-        if (this._refreshTimer) clearTimeout(this._refreshTimer);
-
-        this._refreshTimer = setTimeout(() => {
-            this._refreshTimer = null;
-            if (this.destroyed) return;
-            // Karta w tle nie odpytuje serwera (nikt nie patrzy) — odświeżamy od razu,
-            // gdy znów będzie widoczna.
-            if (document.hidden) {
-                this.refreshWhenVisible();
-                return;
-            }
-            this.loadExternalStats();
-        }, delay);
-    }
-
-    refreshWhenVisible() {
-        if (this._onVisible) return;
-        this._onVisible = () => {
-            if (document.hidden) return;
-            document.removeEventListener('visibilitychange', this._onVisible);
-            this._onVisible = null;
-            if (!this.destroyed) this.loadExternalStats();
-        };
-        document.addEventListener('visibilitychange', this._onVisible);
-    }
+  return hours ? forumText('uptime_hours', { hours, minutes }) : forumText('uptime_minutes', { minutes });
 }

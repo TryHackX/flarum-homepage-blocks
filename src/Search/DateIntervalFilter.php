@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search;
 
-/**
- * Filters discussions by creation date interval.
- */
 class DateIntervalFilter extends AbstractDateIntervalFilter
 {
     public function getFilterKey(): string

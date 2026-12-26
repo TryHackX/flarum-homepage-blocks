@@ -7,14 +7,9 @@ use Flarum\Discussion\Discussion;
 use Flarum\Foundation\Paths;
 use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
-use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\Attributes\Test;
+use TryHackX\HomepageBlocks\Service\TrackerStats;
 
-/**
- * The public stats counter counts what the public can see: hidden discussions and
- * private ones (unapproved posts held by flarum/approval, private conversations)
- * stay out of it.
- */
 class TrackerStatsTest extends TestCase
 {
     protected function setUp(): void
@@ -22,37 +17,56 @@ class TrackerStatsTest extends TestCase
         parent::setUp();
 
         $this->extension('flarum-tags', 'tryhackx-homepage-blocks');
-
-        $now = Carbon::now();
-        $discussion = fn (int $id, array $extra = []) => array_merge([
-            'id' => $id, 'title' => 'D' . $id, 'user_id' => 2, 'created_at' => $now,
-            'comment_count' => 1, 'last_post_number' => 1,
-        ], $extra);
-
+        $topic = fn (int $id, array $more = []): array => $more + ['id' => $id, 'title' => "D$id", 'user_id' => 2, 'created_at' => Carbon::now(), 'comment_count' => 1, 'last_post_number' => 1];
         $this->prepareDatabase([
-            User::class => [
-                ['id' => 2, 'username' => 'poster', 'email' => 'poster@machine.local', 'is_email_confirmed' => 1],
-            ],
-            Discussion::class => [
-                $discussion(1),
-                $discussion(2),
-                $discussion(3, ['is_private' => true]),
-                $discussion(4, ['hidden_at' => $now]),
-            ],
+            User::class => [['id' => 2, 'username' => 'poster', 'email' => 'poster@machine.local', 'is_email_confirmed' => 1]],
+            Discussion::class => [$topic(1), $topic(2), $topic(3, ['is_private' => true]), $topic(4, ['hidden_at' => Carbon::now()])],
         ]);
     }
 
-    #[Test]
-    public function the_discussion_counter_skips_private_and_hidden_discussions(): void
+    protected function stats(array $query = []): ?array
     {
-        // The internal stats are cached for a few seconds in the extension's store,
-        // which outlives a test run — drop the entry so this run computes them.
-        $paths = $this->app()->getContainer()->make(Paths::class);
-        @unlink($paths->storage . '/cache/tryhackx_store/' . sha1('stats:internal') . '.json');
-
-        $response = $this->send(new ServerRequest([], [], '/api/tryhackx/homepage/stats', 'GET'));
-
+        $response = $this->send($this->request('GET', '/api/tryhackx/homepage/stats')->withQueryParams($query));
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(2, json_decode((string) $response->getBody(), true)['data']['discussions']);
+
+        return json_decode((string) $response->getBody(), true);
+    }
+
+    #[Test]
+    public function hidden_and_private_discussions_are_not_counted(): void
+    {
+        $this->setting('tryhackx-homepage-blocks.stats_enabled', '1');
+        array_map('unlink', glob($this->app()->getContainer()->make(Paths::class)->storage.'/cache/tryhackx_store/*/'.sha1('stats:internal').'.json') ?: []);
+
+        $data = $this->stats()['data'];
+        $this->assertSame([2, 2], [$data['discussions'], $data['users']]);
+        $this->assertNull($data['total_views'], 'the figure of an extension that is off is not a zero');
+    }
+
+    #[Test]
+    public function nothing_is_told_when_the_statistics_are_off(): void
+    {
+        $this->assertNull($this->stats()['data']);
+        $this->assertNull($this->stats(['source' => 'external'])['external']);
+    }
+
+    #[Test]
+    public function nothing_is_told_when_the_forum_is_closed_for_the_reader(): void
+    {
+        $this->setting('tryhackx-homepage-blocks.stats_enabled', '1');
+        $this->database()->table('group_permission')->where('permission', 'viewForum')->delete();
+
+        $this->assertNull($this->stats()['data']);
+    }
+
+    #[Test]
+    public function the_answer_of_the_tracker_is_read(): void
+    {
+        $xml = '<stats><uptime>90061</uptime><torrents><count_mutex>12</count_mutex></torrents><peers><count>50</count></peers><seeds><count>30</count></seeds><completed><count>700</count></completed></stats>';
+        $read = new \ReflectionMethod(TrackerStats::class, 'read');
+        $service = $this->app()->getContainer()->make(TrackerStats::class);
+
+        $this->assertSame(['torrents' => 12, 'seeds' => 30, 'leechers' => 20, 'peers' => 50, 'completed' => 700, 'uptime' => 90061], $read->invoke($service, $xml));
+        $this->assertNull($read->invoke($service, 'not xml'));
     }
 }

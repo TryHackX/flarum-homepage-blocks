@@ -7,12 +7,6 @@ use Symfony\Component\Console\Input\InputOption;
 use TryHackX\HomepageBlocks\Advanced\AdvancedSettings;
 use TryHackX\HomepageBlocks\Meta\MetaIndexer;
 
-/**
- * php flarum homepage-blocks:reindex [--only-stale] [--chunk=500]
- *
- * Rebuilds the Advanced Filters index (the same work as the admin "Rebuild index"
- * button, without the request time limit).
- */
 class ReindexMetaCommand extends AbstractCommand
 {
     public function __construct(

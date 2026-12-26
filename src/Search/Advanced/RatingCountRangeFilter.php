@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[ratingCountRange]=3..` — number of ratings (tryhackx/flarum-topic-rating).
- */
 class RatingCountRangeFilter extends AbstractRangeFilter
 {
     public function getFilterKey(): string

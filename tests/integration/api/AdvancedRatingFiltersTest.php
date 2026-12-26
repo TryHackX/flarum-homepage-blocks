@@ -7,15 +7,6 @@ use Flarum\Discussion\Discussion;
 use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\Test;
 
-/**
- * With tryhackx/flarum-topic-rating: Steam DB score, average stars, number of ratings
- * and "last rated" ranges through GET /api/discussions.
- *
- *   1  5.0★ × 40 ratings  rated 1 day ago    (Steam DB ≈ 83.6 %)
- *   2  5.0★ × 1 rating    rated 30 days ago  (Steam DB ≈ 59.4 % — few ratings pull it to 50 %)
- *   3  2.0★ × 10 ratings  rated 2 days ago   (Steam DB ≈ 44.9 %)
- *   4  unrated
- */
 class AdvancedRatingFiltersTest extends TestCase
 {
     protected function setUp(): void
@@ -39,12 +30,8 @@ class AdvancedRatingFiltersTest extends TestCase
 
     protected function rate(): void
     {
-        // The Steam DB score needs POWER(), which MySQL / MariaDB / PostgreSQL have but
-        // PHP's bundled SQLite may lack — provide it for this SQLite test run.
         $pdo = $this->database()->getPdo();
         if ($pdo instanceof \Pdo\Sqlite) {
-            // PHP 8.4+: Laravel opens the connection with PDO::connect() (driver subclass);
-            // PDO::sqliteCreateFunction() is deprecated since PHP 8.5.
             $pdo->createFunction('power', 'pow', 2);
         } elseif ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
             $pdo->sqliteCreateFunction('power', 'pow', 2);
@@ -87,5 +74,20 @@ class AdvancedRatingFiltersTest extends TestCase
         $this->assertSame([3], $this->ids(['ratingRange' => '..3']), 'unrated (stored as 0) never matches');
         $this->assertSame([1, 3], $this->ids(['ratingCountRange' => '5..']));
         $this->assertSame([1, 3], $this->ids(['ratedRange' => Carbon::now()->subDays(7)->getTimestamp() . '..']));
+    }
+
+    #[Test]
+    public function the_steam_db_sort_works_both_ways(): void
+    {
+        $this->rate();
+        $order = function (string $sort): array {
+            $response = $this->send($this->request('GET', '/api/discussions')->withQueryParams(['sort' => $sort]));
+            $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+
+            return array_map(fn ($row) => (int) $row['id'], json_decode((string) $response->getBody(), true)['data']);
+        };
+
+        $this->assertSame([1, 2, 3, 4], $order('-steamRating'));
+        $this->assertSame([4, 3, 2, 1], $order('steamRating'));
     }
 }

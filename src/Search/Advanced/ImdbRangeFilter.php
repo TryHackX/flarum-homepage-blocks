@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[imdbRange]=7..` — IMDb rating read from the post, 0–10 (index).
- */
 class ImdbRangeFilter extends AbstractMetaRangeFilter
 {
     public function getFilterKey(): string

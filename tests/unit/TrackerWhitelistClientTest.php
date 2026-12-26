@@ -17,6 +17,7 @@ class TrackerWhitelistClientTest extends TestCase
     private function store(): Store
     {
         return new class implements Store {
+        public function usable(): bool { return true; }
             public array $data = [];
 
             public function read(string $key): ?array
@@ -29,7 +30,7 @@ class TrackerWhitelistClientTest extends TestCase
                 $this->data[$key] = $value;
             }
 
-            public function withLock(string $key, callable $fn, bool $wait = true, mixed $fallback = null): mixed
+            public function withLock(string $key, callable $fn, bool $wait = true, mixed $fallback = null, int $seconds = 10): mixed
             {
                 return $fn();
             }

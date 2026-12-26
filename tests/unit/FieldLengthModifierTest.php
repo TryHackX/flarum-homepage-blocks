@@ -9,11 +9,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use TryHackX\HomepageBlocks\Api\FieldLengthModifier;
 
-/**
- * Title / content length overrides on the API schema fields (rules read back through
- * the public HasValidationRules API, like core validates them). A Str field always
- * starts with core's own `string` rule — it must survive the override.
- */
 class FieldLengthModifierTest extends TestCase
 {
     private function modifier(array $values): FieldLengthModifier

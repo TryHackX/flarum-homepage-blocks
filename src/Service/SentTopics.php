@@ -22,7 +22,7 @@ final class SentTopics
             'post_id' => (int) $row->post_id,
             'hashes' => is_array($hashes) ? array_values(array_filter($hashes, fn ($h) => is_string($h) && preg_match('/^[0-9a-f]{40}$/', $h) === 1)) : [],
             'visible' => (bool) $row->visible,
-            'sha' => $row->sha !== null ? (string) $row->sha : null,
+            'sha' => $row->sha !== null && !in_array($row->status, DescriptionPayload::RETRY, true) ? (string) $row->sha : null,
             'state' => $row->state !== null ? (string) $row->state : null,
             'status' => $row->status !== null ? (string) $row->status : null,
             'detail' => $row->detail !== null ? (string) $row->detail : null,
@@ -65,6 +65,11 @@ final class SentTopics
         $this->write($discussionId, $postId, $hashes, $visible, $sha, $state, $status, $detail);
     }
 
+    public function forgetFingerprints(): void
+    {
+        $this->db->table(self::TABLE)->update(['sha' => null]);
+    }
+
     public function forget(int $discussionId): void
     {
         $this->db->table(self::TABLE)->where('discussion_id', $discussionId)->delete();
@@ -95,6 +100,28 @@ final class SentTopics
             ->get()
             ->map(fn ($row) => self::decode($row))
             ->all();
+    }
+
+    public function declined(): \Illuminate\Database\Query\Builder
+    {
+        return $this->db->table(self::TABLE)->select('discussion_id')->where('state', 'declined');
+    }
+
+    public function ofUser(int $userId): array
+    {
+        return $this->db->table(self::TABLE)->join('discussions', 'discussions.id', '=', self::TABLE . '.discussion_id')
+            ->where('discussions.user_id', $userId)->pluck(self::TABLE . '.discussion_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    public function total(bool $visibleOnly): int
+    {
+        return (int) $this->db->table(self::TABLE)->when($visibleOnly, fn ($q) => $q->where('visible', true))->count();
+    }
+
+    public function page(int $after, int $limit): array
+    {
+        return $this->db->table(self::TABLE)->where('discussion_id', '>', $after)->orderBy('discussion_id')->limit($limit)->get()
+            ->map(fn ($row) => self::decode($row))->all();
     }
 
     public function counts(): array

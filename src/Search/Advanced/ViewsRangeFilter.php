@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[viewsRange]=100..` — view count (fof/discussion-views; registered only while it is enabled).
- */
 class ViewsRangeFilter extends AbstractRangeFilter
 {
     public function getFilterKey(): string

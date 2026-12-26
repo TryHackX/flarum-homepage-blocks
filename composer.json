@@ -1,6 +1,6 @@
 {
     "name": "tryhackx/flarum-homepage-blocks",
-    "description": "Customizable homepage blocks for tracker-style Flarum forums featuring dual statistics (internal & OpenTracker), advanced filters, and rate-limiting protection.",
+    "description": "Tracker addresses and statistics above the topic list, and a filter bar that finds releases by quality, size, year, language and rating.",
     "keywords": [
         "flarum",
         "extension",
@@ -34,8 +34,8 @@
     },
     "require": {
         "php": "^8.3",
-        "flarum/core": "^2.0.2",
-        "flarum/tags": "^2.0"
+        "flarum/core": "^2.1",
+        "flarum/tags": "^2.1"
     },
     "suggest": {
         "fof/discussion-views": "For view count stats",
@@ -55,13 +55,19 @@
                 "name": "fas fa-home",
                 "color": "#e74c3c",
                 "backgroundColor": "#1a1a2e"
-            }
+            },
+            "optional-dependencies": [
+                "tryhackx/flarum-topic-rating",
+                "tryhackx/flarum-magnet-link",
+                "fof/discussion-views"
+            ]
         }
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
     "require-dev": {
-        "flarum/testing": "^2.0",
+        "flarum/approval": "^2.1",
+        "flarum/testing": "^2.1",
         "tryhackx/flarum-topic-rating": "^2.5"
     },
     "autoload-dev": {

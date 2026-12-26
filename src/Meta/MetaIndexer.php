@@ -6,32 +6,27 @@ use Carbon\Carbon;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
+use TryHackX\HomepageBlocks\Service\ForumMagnets;
 
-/**
- * Keeps the `homepage_discussion_meta` table (the Advanced Filters index) in step with
- * the discussions: one discussion at a time from the listener, or the whole forum in
- * batches (admin "Rebuild index" / `php flarum homepage-blocks:reindex`).
- *
- * Every discussion is indexed — hidden, private and unapproved ones too: visibility is
- * enforced by the discussion search itself (`whereVisibleTo`), and a discussion that is
- * restored or approved later must already have its row.
- */
 final class MetaIndexer
 {
     public const TABLE = 'homepage_discussion_meta';
     public const BATCH = 200;
     public const MAX_BATCH = 1000;
-    /** Wall-clock budget of one batch (php-fpm usually allows 30 s). */
     public const BUDGET_SEC = 12.0;
 
     private const COLUMNS = ['size_bytes', 'size_source', 'is_series', 'seasons', 'episodes', 'year_start', 'year_end',
-        'duration_min', 'imdb_rating', 'filmweb_rating', 'signature', 'indexed_at'];
+        'duration_min', 'imdb_rating', 'filmweb_rating', 'quality', 'source', 'language', 'signature', 'indexed_at'];
+
+    public const CHOICES = ['quality' => 'quality', 'mediaSource' => 'source', 'mediaLanguage' => 'language'];
 
     private ?ExtractorConfig $config = null;
 
     public function __construct(
         private ConnectionInterface $db,
         private SettingsRepositoryInterface $settings,
+        private MetaCorrections $corrections,
+        private ForumMagnets $magnets,
     ) {
     }
 
@@ -45,7 +40,6 @@ final class MetaIndexer
         return $this->config()->signature();
     }
 
-    /** (Re)index one discussion from its current title and first post. */
     public function indexDiscussion(int $discussionId): void
     {
         $row = $this->source()->where('discussions.id', $discussionId)->first();
@@ -54,7 +48,7 @@ final class MetaIndexer
 
             return;
         }
-        $this->write([$this->rowFor($row)]);
+        $this->write([$this->rowFor($row, $this->corrections->of([$discussionId])[$discussionId] ?? [])]);
     }
 
     public function forget(int $discussionId): void
@@ -63,8 +57,6 @@ final class MetaIndexer
     }
 
     /**
-     * One batch of the full rebuild: discussions with id > $cursor, in id order.
-     *
      * @return array{next_cursor: int, done: bool, processed: int, elapsed_ms: int}
      */
     public function indexBatch(int $cursor, int $limit = self::BATCH, bool $onlyStale = false): array
@@ -82,20 +74,24 @@ final class MetaIndexer
                 });
         }
         $rows = $query->get();
+        $corrections = $this->corrections->of($rows->pluck('id')->all());
 
         $out = [];
         $last = $cursor;
         $stopped = false;
         foreach ($rows as $row) {
-            // Always at least one row per batch, so a slow SELECT can't stall the cursor.
             if ($out && (microtime(true) - $t0) > self::BUDGET_SEC) {
                 $stopped = true;
                 break;
             }
-            $out[] = $this->rowFor($row);
+            $out[] = $this->rowFor($row, $corrections[(int) $row->id] ?? []);
             $last = (int) $row->id;
         }
         $this->write($this->stillCurrent($out, $started));
+
+        if ($out && $this->magnets->enabled()) {
+            $this->magnets->readTopics(array_column($out, 'discussion_id'));
+        }
 
         return [
             'next_cursor' => $last,
@@ -131,9 +127,6 @@ final class MetaIndexer
     }
 
     /**
-     * What the parser reads from one discussion right now (admin preview while tuning
-     * the labels), next to what the index currently holds.
-     *
      * @return array{id: int, title: string, extracted: array, stored: ?array}|null
      */
     public function preview(int $discussionId): ?array
@@ -153,10 +146,6 @@ final class MetaIndexer
     }
 
     /**
-     * Rows read before $started may be outdated by now: drop those the live listener
-     * re-indexed meanwhile (fresher data) and those whose discussion was deleted
-     * (the foreign key would reject the whole chunk).
-     *
      * @param array<int, array<string, mixed>> $rows
      * @return array<int, array<string, mixed>>
      */
@@ -173,7 +162,6 @@ final class MetaIndexer
         return array_values(array_filter($rows, fn (array $r) => isset($existing[$r['discussion_id']]) && ! isset($fresher[$r['discussion_id']])));
     }
 
-    /** Discussion id + title + the first post's stored (s9e XML) content. */
     private function source(): Builder
     {
         return $this->db->table('discussions')
@@ -181,11 +169,21 @@ final class MetaIndexer
             ->select('discussions.id', 'discussions.title', 'posts.content as xml');
     }
 
-    private function rowFor(object $row): array
+    /**
+     * @param array<string, int|string|null> $corrections
+     */
+    private function rowFor(object $row, array $corrections): array
     {
         $meta = (new MetaExtractor($this->config()))->extract((string) $row->title, is_string($row->xml ?? null) ? $row->xml : null);
 
-        return ['discussion_id' => (int) $row->id] + $meta + [
+        foreach (['year_start' => 'year_end', 'year_end' => 'year_start'] as $given => $other) {
+            if (isset($corrections[$given]) && ! isset($corrections[$other])) {
+                $years = [$given => $corrections[$given]] + $meta;
+                $corrections += $meta['year_start'] === $meta['year_end'] || $years['year_start'] > $years['year_end'] ? [$other => $corrections[$given]] : [];
+            }
+        }
+
+        return ['discussion_id' => (int) $row->id] + $corrections + $meta + [
             'signature' => $this->signature(),
             'indexed_at' => Carbon::now(),
         ];

@@ -2,10 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[yearRange]=2000..2010` — release year (index). A release spanning years (a series,
- * a trilogy) matches when its span overlaps the range; a running series ends in 9999.
- */
 class YearRangeFilter extends AbstractMetaRangeFilter
 {
     public function getFilterKey(): string

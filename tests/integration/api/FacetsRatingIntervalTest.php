@@ -8,10 +8,6 @@ use Flarum\Tags\Tag;
 use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\Test;
 
-/**
- * With tryhackx/flarum-topic-rating enabled, the "Rating interval" filter
- * (last_rated_at) narrows the counts too.
- */
 class FacetsRatingIntervalTest extends TestCase
 {
     protected function setUp(): void

@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[filmwebRange]=7..` — Filmweb rating read from the post, 0–10 (index).
- */
 class FilmwebRangeFilter extends AbstractMetaRangeFilter
 {
     public function getFilterKey(): string

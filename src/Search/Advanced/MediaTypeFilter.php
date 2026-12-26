@@ -7,12 +7,6 @@ use Illuminate\Database\Eloquent\Builder;
 use TryHackX\HomepageBlocks\Advanced\AdvancedSettings;
 use TryHackX\HomepageBlocks\Meta\MetaIndexer;
 
-/**
- * `filter[mediaType]=movie|series` — what the metadata index recognised from the post
- * (a kind field such as "Serial: TV Series", seasons / episodes values, S01E01 markers).
- * Discussions that aren't releases at all (no size / year / runtime / series data) are
- * neither.
- */
 class MediaTypeFilter extends AbstractAdvancedFilter
 {
     public function __construct(AdvancedSettings $adv, protected ConnectionInterface $db)

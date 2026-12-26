@@ -18,19 +18,12 @@ use TryHackX\HomepageBlocks\Search\Advanced\HasMagnetFilter;
 use TryHackX\HomepageBlocks\Search\Advanced\MagnetClickedRangeFilter;
 use TryHackX\HomepageBlocks\Search\Advanced\MagnetClicksRangeFilter;
 use TryHackX\HomepageBlocks\Search\Advanced\MagnetTopClicksRangeFilter;
+use TryHackX\HomepageBlocks\Service\MagnetClicks;
 
-/**
- * The magnet-click ranges against tryhackx/flarum-magnet-link's click log. That
- * extension isn't installed here, so its `magnet_clicks` table is created by the test
- * and the filters are applied directly (with an extension manager that reports
- * magnet-link as enabled) to the same visibility-scoped query the discussion list uses.
- *
- *   1  magnet A × 3 clicks + magnet B × 1 click   (total 4, top 3), last click 1 day ago
- *   2  magnet C × 2 clicks                         (total 2, top 2), last click 20 days ago
- *   3  no clicks
- */
 class MagnetClickFiltersTest extends TestCase
 {
+    protected ?MagnetClicks $clicks = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -54,6 +47,15 @@ class MagnetClickFiltersTest extends TestCase
         ]);
     }
 
+    protected function tearDown(): void
+    {
+        $this->database()->getSchemaBuilder()->dropIfExists('magnet_clicks');
+        $this->database()->getSchemaBuilder()->dropIfExists('magnet_post_clicks');
+        $this->database()->table('posts')->whereIn('id', [1, 2, 3])->delete();
+        $this->database()->table('discussions')->whereIn('id', [1, 2, 3])->delete();
+        parent::tearDown();
+    }
+
     protected function seedClicks(): void
     {
         $schema = $this->database()->getSchemaBuilder();
@@ -67,8 +69,6 @@ class MagnetClickFiltersTest extends TestCase
                 $t->timestamp('click_time')->nullable();
             });
         }
-        // On MySQL/MariaDB the CREATE TABLE above commits the test's transaction, so rows a
-        // previous test inserted are still there — start from an empty log every time.
         $this->database()->table('magnet_clicks')->delete();
         $now = Carbon::now();
         $rows = [];
@@ -78,7 +78,6 @@ class MagnetClickFiltersTest extends TestCase
         $this->database()->table('magnet_clicks')->insert($rows);
     }
 
-    /** Apply one filter the way the discussion searcher does. */
     protected function ids(string $class, string $value): array
     {
         $container = $this->app()->getContainer();
@@ -86,7 +85,7 @@ class MagnetClickFiltersTest extends TestCase
         $extensions->method('isEnabled')->willReturn(true);
         $adv = new AdvancedSettings($container->make(SettingsRepositoryInterface::class), $extensions);
         /** @var AbstractAdvancedFilter $filter */
-        $filter = $class === HasMagnetFilter::class ? new $class($adv) : new $class($adv, $this->database());
+        $filter = $class === HasMagnetFilter::class ? new $class($adv) : new $class($adv, $this->clicks ?? new MagnetClicks($this->database()));
 
         $actor = User::find(1);
         $state = new DatabaseSearchState($actor, false);
@@ -113,7 +112,6 @@ class MagnetClickFiltersTest extends TestCase
     #[Test]
     public function with_or_without_a_magnet_link(): void
     {
-        // magnet-link's denormalised flag on discussions (created here: the extension isn't installed).
         $schema = $this->database()->getSchemaBuilder();
         if (! $schema->hasColumn('discussions', 'has_magnet_links')) {
             $schema->table('discussions', fn (Blueprint $t) => $t->boolean('has_magnet_links')->default(false));
@@ -144,5 +142,31 @@ class MagnetClickFiltersTest extends TestCase
         $weekAgo = Carbon::now()->subWeek()->getTimestamp();
         $this->assertSame([1], $this->ids(MagnetClickedRangeFilter::class, $weekAgo . '..'));
         $this->assertSame([2], $this->ids(MagnetClickedRangeFilter::class, '..' . $weekAgo), 'never clicked → no match');
+    }
+
+    #[Test]
+    public function counters_give_the_same_topics_as_the_history(): void
+    {
+        $this->database()->getSchemaBuilder()->create('magnet_post_clicks', function (Blueprint $table): void {
+            $table->unsignedInteger('post_id');
+            $table->unsignedInteger('magnet_link_id');
+            $table->unsignedInteger('clicks');
+            $table->dateTime('last_clicked_at');
+        });
+        $this->database()->table('magnet_post_clicks')->insert(array_map(
+            fn (array $row): array => ['magnet_link_id' => $row[0], 'post_id' => $row[1], 'clicks' => $row[2], 'last_clicked_at' => Carbon::now()->subDays($row[3])],
+            [[1, 1, 3, 1], [2, 1, 1, 1], [3, 2, 2, 20]]
+        ));
+        $this->clicks = new class($this->database()) extends MagnetClicks {
+            protected function counted(): bool
+            {
+                return true;
+            }
+        };
+
+        $this->assertSame([1], $this->ids(MagnetClicksRangeFilter::class, '3..'));
+        $this->assertSame([2, 3], $this->ids(MagnetClicksRangeFilter::class, '..2'));
+        $this->assertSame([2], $this->ids(MagnetTopClicksRangeFilter::class, '2..2'));
+        $this->assertSame([1], $this->ids(MagnetClickedRangeFilter::class, Carbon::now()->subWeek()->getTimestamp().'..'));
     }
 }

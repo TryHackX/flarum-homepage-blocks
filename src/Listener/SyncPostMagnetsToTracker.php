@@ -14,31 +14,21 @@ use Flarum\Post\Event\Posted;
 use Flarum\Post\Event\Restored as PostRestored;
 use Flarum\Post\Event\Revised;
 use Flarum\Settings\Event\Saved;
+use Flarum\User\Event\Deleted as UserDeleted;
+use Flarum\User\Event\Deleting as UserDeleting;
+use Flarum\User\Event\Renamed as UserRenamed;
 use Illuminate\Contracts\Events\Dispatcher;
 use Psr\Log\LoggerInterface;
 use TryHackX\HomepageBlocks\Http\TrackerWhitelistClient;
 use TryHackX\HomepageBlocks\Service\MagnetExtractor;
+use TryHackX\HomepageBlocks\Service\MagnetSender;
+use TryHackX\HomepageBlocks\Service\PostSource;
+use TryHackX\HomepageBlocks\Service\SentTopics;
+use TryHackX\HomepageBlocks\Service\TopicSync;
+use TryHackX\HomepageBlocks\Service\TrackerHashes;
 use TryHackX\HomepageBlocks\Service\TrackerQueue;
 use TryHackX\HomepageBlocks\Service\TrackerSync;
-use TryHackX\HomepageBlocks\Service\WhitelistScanner;
 
-/**
- * Live sync: every created / edited (and, with flarum/approval, approved) comment post is scanned
- * for magnet links which are pushed to the tracker whitelist.
- *
- *  - Runs AFTER the database transaction that saved the post commits. Flarum dispatches `Posted`
- *    for a new discussion's first post inside the discussion-create transaction; calling the
- *    tracker there would keep that transaction (and its row locks) open for up to the configured
- *    timeout, and would whitelist hashes of a save that is later rolled back. Deferred through
- *    Connection::afterCommit(): immediate when no transaction is open, dropped on rollback.
- *  - Under PHP-FPM the call runs AFTER the response has been sent (fastcgi_finish_request() in a
- *    shutdown function): the member never waits for the tracker, even a slow one. CLI, tests and
- *    other SAPIs run it right away, as before.
- *  - Skipped entirely while the client is in failure cooldown — a dead tracker holds a PHP worker
- *    for at most one attempt per window.
- *  - NEVER throws into the request.
- *  - Posted covers the first post of a new discussion (Discussion\Event\Started is not needed).
- */
 class SyncPostMagnetsToTracker
 {
     private const DISCUSSION_EVENTS = [
@@ -51,12 +41,17 @@ class SyncPostMagnetsToTracker
 
     private static bool $loggedThisRequest = false;
 
+    private array $leaving = [];
+
     public function __construct(
         private TrackerWhitelistClient $client,
         private TrackerQueue $queue,
         private TrackerSync $sync,
-        private WhitelistScanner $scanner,
+        private TopicSync $topics,
+        private MagnetSender $magnets,
         private LoggerInterface $logger,
+        private SentTopics $sent,
+        private TrackerHashes $hashes,
     ) {
     }
 
@@ -78,6 +73,9 @@ class SyncPostMagnetsToTracker
             if (class_exists($class)) $events->listen($class, [$this, 'discussionChanged']);
         }
         $events->listen(Saved::class, [$this, 'settingsSaved']);
+        $events->listen(UserDeleting::class, fn (UserDeleting $e) => $this->safely(fn () => $this->leaving = $this->client->isEnabled() ? $this->sent->ofUser((int) $e->user->id) : []));
+        $events->listen(UserDeleted::class, fn () => $this->describeAgain($this->leaving));
+        $events->listen(UserRenamed::class, fn (UserRenamed $e) => $this->describeAgain($this->sent->ofUser((int) $e->user->id)));
     }
 
     public function handle(object $event): void
@@ -85,10 +83,12 @@ class SyncPostMagnetsToTracker
         $this->safely(function () use ($event) {
             $post = $event->post ?? null;
             if (!$post instanceof CommentPost || !$this->client->isEnabled()) return;
-            if (!$this->isFirstPost($post) && !MagnetExtractor::extract(self::raw($post), $this->client->detectBareHashes())) return;
-            $this->queue->enqueue((int) $post->discussion_id, TrackerQueue::POST, (int) $post->id);
+            if (!$this->isFirstPost($post) && !MagnetExtractor::extract(PostSource::raw($post), $this->client->detectBareHashes())) return;
+            $approved = is_a($event, 'Flarum\Approval\Event\PostWasApproved') && $this->isFirstPost($post);
+            $this->queue->enqueue((int) $post->discussion_id, $approved ? TrackerQueue::ALL : TrackerQueue::POST, (int) $post->id);
             $this->sync->schedule();
         });
+        if ($event instanceof Revised) $this->safely(fn () => $this->editedOut($event));
     }
 
     public function postHidden(PostHidden $event): void
@@ -98,6 +98,7 @@ class SyncPostMagnetsToTracker
             $this->queue->enqueue((int) $event->post->discussion_id, TrackerQueue::DESCRIBE);
             $this->sync->schedule();
         });
+        $this->safely(fn () => $this->gone($event->post));
     }
 
     public function postDeleted(PostDeleted $event): void
@@ -105,11 +106,11 @@ class SyncPostMagnetsToTracker
         $this->safely(function () use ($event) {
             $post = $event->post;
             if (!$post instanceof CommentPost || !$this->client->isEnabled() || !$this->isFirstPost($post)) return;
-            $discussion = Discussion::query()->find($post->discussion_id);
-            $this->scanner->rememberFirstPost((int) $post->discussion_id, $post, !empty($post->is_private) || !empty($discussion?->is_private));
+            $this->topics->rememberFirstPost((int) $post->discussion_id, $post);
             $this->queue->enqueue((int) $post->discussion_id, TrackerQueue::DESCRIBE);
             $this->sync->schedule();
         });
+        $this->safely(fn () => $this->gone($event->post));
     }
 
     public function discussionDeleting(DiscussionDeleting $event): void
@@ -120,14 +121,16 @@ class SyncPostMagnetsToTracker
             $first = $discussion->first_post_id
                 ? CommentPost::query()->where('posts.type', 'comment')->whereKey($discussion->first_post_id)->first()
                 : null;
-            $this->scanner->rememberFirstPost((int) $discussion->id, $first, !empty($discussion->is_private) || !empty($first?->is_private));
+            $this->topics->rememberFirstPost((int) $discussion->id, $first);
             $this->queue->enqueue((int) $discussion->id, TrackerQueue::DESCRIBE);
         });
+        $this->safely(fn () => $this->goneTopic($event->discussion));
     }
 
     public function discussionHidden(object $event): void
     {
         $this->enqueueDiscussion($event->discussion ?? null, TrackerQueue::DESCRIBE);
+        if ($event instanceof DiscussionHidden) $this->safely(fn () => $this->goneTopic($event->discussion));
     }
 
     public function discussionChanged(object $event): void
@@ -141,7 +144,42 @@ class SyncPostMagnetsToTracker
             $prefix = TrackerWhitelistClient::S . '.whitelist_';
             $keys = array_keys($event->settings);
             if (array_intersect($keys, [$prefix . 'api_url', $prefix . 'api_key_id'])) $this->sync->forgetConsent();
+            if (in_array($prefix . 'api_url', $keys, true)) {
+                $this->client->forgetTracker();
+                $this->sent->forgetFingerprints();
+            }
             if (!array_intersect($keys, [$prefix . 'image_copy', $prefix . 'sync_enabled', $prefix . 'api_url', $prefix . 'api_key_id', $prefix . 'audience'])) return;
+            $this->sync->schedule();
+        });
+    }
+
+    private function gone(mixed $post): void
+    {
+        if (!$post instanceof CommentPost || !$this->client->isEnabled() || !empty($post->is_private) || !empty($post->is_approved_silently)) return;
+        $this->hashes->removed((int) $post->discussion_id, (int) $post->id, $this->magnets->hashesIn(PostSource::raw($post)));
+    }
+
+    private function editedOut(Revised $event): void
+    {
+        $post = $event->post;
+        if (!$this->client->isEnabled() || $post->hidden_at !== null || !empty($post->is_private)) return;
+        $this->hashes->removed((int) $post->discussion_id, (int) $post->id, array_diff($this->magnets->hashesIn($event->oldContent), $this->magnets->hashesIn((string) $post->content)));
+    }
+
+    private function goneTopic(Discussion $discussion): void
+    {
+        if (!$this->client->isEnabled() || !empty($discussion->is_private)) return;
+        CommentPost::query()->where('posts.type', 'comment')->where('discussion_id', $discussion->id)->whereNull('hidden_at')
+            ->chunkById(50, function ($posts) {
+                foreach ($posts as $post) $this->gone($post);
+            }, 'posts.id', 'id');
+    }
+
+    private function describeAgain(array $discussionIds): void
+    {
+        $this->safely(function () use ($discussionIds) {
+            if (!$discussionIds || !$this->client->isEnabled()) return;
+            foreach ($discussionIds as $id) $this->queue->enqueue($id, TrackerQueue::DESCRIBE);
             $this->sync->schedule();
         });
     }
@@ -160,11 +198,6 @@ class SyncPostMagnetsToTracker
         if ($post->number !== null && (int) $post->number === 1) return true;
         $firstPostId = $post->discussion?->first_post_id;
         return $firstPostId === null || (int) $firstPostId === (int) $post->id;
-    }
-
-    private static function raw(CommentPost $post): string
-    {
-        return (string) ($post->getRawOriginal('content') ?? $post->getAttributes()['content'] ?? '');
     }
 
     private function safely(callable $fn): void

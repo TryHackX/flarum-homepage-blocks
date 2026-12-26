@@ -1,736 +1,371 @@
-// TryHackX Homepage Blocks - Admin Styles
-
-.tryhackx-homepage-blocks-settings {
-    textarea.FormControl {
-        font-family: 'Consolas', 'Monaco', monospace;
-        font-size: 12px;
-        min-height: 80px;
-    }
+:root {
+  --homepage-blocks-ok: #1f7a3d;
+  --homepage-blocks-warn: #8a5a00;
+  --homepage-blocks-err: #c0392b;
 }
 
-// Section headers in settings
-.HomepageBlocks-sectionHeader {
-    border-top: 2px solid #444;
-    padding-top: 15px;
-    margin-top: 20px;
-
-    h3 {
-        margin: 0 0 5px 0;
-        font-size: 16px;
-        color: var(--heading-color, #fff);
-    }
+[data-theme^='dark'] {
+  --homepage-blocks-ok: #6fcf8e;
+  --homepage-blocks-warn: #f0b955;
+  --homepage-blocks-err: #ff8a7a;
 }
 
-// Length settings (title/content min/max)
-.HomepageBlocks-lengthGroup {
-    transition: opacity 0.2s;
+.tryhackx-homepage-blocks-Page {
+  .SettingsSection {
+    --settings-section-body-max-width: none;
+    align-content: start;
+    max-width: 720px;
+  }
+
+  [id$='-section-switches'] {
+    max-width: none;
+  }
+
+  [id$='-section-reading'] input.FormControl {
+    max-width: none;
+  }
+
+  .Select {
+    max-width: 100%;
+  }
 }
 
-.HomepageBlocks-lengthRow {
-    display: inline-flex;
-    gap: 15px;
-    align-items: flex-end;
-}
+@media (min-width: 1500px) {
+  .tryhackx-homepage-blocks-Page .AdminPage-settingsForm--sectioned > .Form-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 64px;
 
-.HomepageBlocks-lengthField {
-    width: 180px;
-}
-
-.HomepageBlocks-lengthDefault {
-    margin-bottom: 1px;
-}
-
-// Points-based rate limiting settings
-.HomepageBlocks-pointsGroup {
-    transition: opacity 0.2s;
-
-    &.is-disabled {
-        opacity: 0.5;
-    }
-}
-
-.HomepageBlocks-pointsHeading {
-    margin: 18px 0 8px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--heading-color, #fff);
-}
-
-.HomepageBlocks-pointsRow {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    // Keep the block compact instead of stretching across very wide admin panels.
-    max-width: 760px;
-    margin-bottom: 4px;
-}
-
-.HomepageBlocks-pointsField {
-    width: 224px;
-    flex: 0 0 auto;
-
-    > label {
-        display: block;
-        font-weight: 600;
-        margin-bottom: 4px;
+    .SettingsSection {
+      padding-top: 24px;
+      border-top: 1px solid var(--control-bg);
     }
 
-    .FormControl {
-        width: 100%;
+    [id$='-section-switches'],
+    > .Form-controls {
+      grid-column: ~"1 / -1";
     }
 
-    .helpText {
-        margin-top: 4px;
+    .SettingsSection:not([id$='-section-switches']) {
+      max-width: 860px;
     }
+  }
 }
 
-// Custom links editor — a single table, one link per row (headers shown once)
-.HomepageBlocks-linksEditor {
-    margin-top: 8px;
-    max-width: 760px;
-}
+.HomepageBlocks {
+  &-depends {
+    transition: opacity 0.2s ease;
 
-.HomepageBlocks-linksTable {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 10px;
-
-    th {
-        text-align: left;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--muted-color);
-        padding: 2px 8px 6px 0;
+    &[inert] {
+      opacity: 0.45;
     }
 
-    td {
-        padding: 3px 8px 3px 0;
-        vertical-align: middle;
+    .Form-group {
+      margin: 0;
     }
+  }
 
-    th.col-actions,
-    td.col-actions {
-        padding-right: 0;
-        text-align: right;
-    }
+  &-ok,
+  &-warn,
+  &-err {
+    font-size: 13px;
+    line-height: 1.5;
+  }
 
-    // Narrow columns shrink to their content.
-    .col-color,
-    .col-newtab,
-    .col-actions {
-        width: 1%;
-        white-space: nowrap;
-    }
+  &-ok {
+    color: var(--homepage-blocks-ok);
+  }
 
-    .FormControl {
-        width: 100%;
-        min-width: 0;
-    }
+  &-warn {
+    color: var(--homepage-blocks-warn);
+  }
 
-    .col-name .FormControl { min-width: 90px; }
-    .col-url .FormControl { min-width: 150px; }
-    .col-class .FormControl { min-width: 100px; }
+  &-err {
+    color: var(--homepage-blocks-err);
+  }
 
-    input[type='color'] {
-        width: 36px;
-        height: 32px;
-        padding: 2px;
-        border: 1px solid var(--control-bg);
-        border-radius: 4px;
-        background: var(--control-bg);
-        cursor: pointer;
-        vertical-align: middle;
-    }
-
-    input[type='checkbox'] {
-        margin: 0;
-    }
-}
-
-.HomepageBlocks-linkRow-actions {
-    display: inline-flex;
-    gap: 3px;
-    white-space: nowrap;
-}
-
-.HomepageBlocks-linksAdd {
-    margin-top: 2px;
-}
-
-.HomepageBlocks-support {
-    text-align: center;
-
-    .Button .icon {
-        color: #e74c3c;
-    }
-}
-
-.SupportModal .Modal-body {
-    padding: 20px 24px;
-}
-
-.SupportModal-description {
-    color: var(--muted-color);
-    font-size: 14px;
-    line-height: 1.6;
-    margin: 0 0 20px;
-    text-align: center;
-}
-
-.SupportModal-wallets {
+  &-panel {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-}
+    gap: 14px;
 
-.SupportModal-wallet {
-    border: 1px solid var(--control-bg);
-    border-radius: 8px;
-    padding: 12px 14px;
-    background: rgba(255, 255, 255, 0.02);
-}
+    &[inert] {
+      opacity: 0.45;
+    }
 
-.SupportModal-walletHeader {
+    p {
+      margin: 0;
+    }
+  }
+
+  &-actions {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-    font-size: 14px;
-    margin-bottom: 8px;
-
-    i {
-        font-size: 18px;
-    }
-}
-
-.SupportModal-walletAddress {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    code {
-        flex: 1;
-        font-size: 11px;
-        padding: 6px 10px;
-        background: var(--control-bg);
-        border-radius: 4px;
-        word-break: break-all;
-        line-height: 1.4;
-        font-family: 'Fira Code', 'Consolas', monospace;
-        user-select: all;
-    }
-}
-
-.SupportModal-copyBtn {
-    flex-shrink: 0;
-    min-width: 34px;
-    min-height: 34px;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    transition: background 0.2s, color 0.2s;
-
-    &--copied {
-        color: #2e7d32 !important;
-        background: rgba(46, 125, 50, 0.12) !important;
-    }
-}
-
-.SupportModal-thanks {
-    text-align: center;
-    color: var(--muted-color);
-    font-size: 13px;
-    margin: 16px 0 0;
-    font-style: italic;
-}
-
-// Tracker whitelist sync: toggle-reveal group (animated), secret row, test/scan actions, progress bar
-.HomepageBlocks-whitelistGroup {
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    margin: 0;
-    transition: max-height 0.35s ease, opacity 0.25s ease, margin 0.25s ease;
-
-    &.is-open {
-        max-height: 6000px;
-        opacity: 1;
-        margin-bottom: 15px;
-    }
-}
-
-.HomepageBlocks-whitelistInner {
-    padding: 4px 0 0;
-    max-width: 780px; // keep the fields and their help texts readable on wide admin layouts
-}
-
-.HomepageBlocks-whitelistStack {
-    display: block;
-
-    .HomepageBlocks-whitelistField {
-        margin-bottom: 12px;
-    }
-
-    .HomepageBlocks-whitelistTrackerHosts {
-        max-width: 480px;
-    }
-}
-
-.HomepageBlocks-whitelistField {
-    margin-bottom: 14px;
-
-    &--small {
-        width: 285px;
-    }
-
-    label {
-        display: block;
-        margin-bottom: 4px;
-    }
-}
-
-.HomepageBlocks-whitelistRow {
-    display: flex;
-    gap: 20px;
-    align-items: flex-start;
     flex-wrap: wrap;
-}
-
-.HomepageBlocks-whitelistSecretRow {
-    display: flex;
-    gap: 8px;
     align-items: center;
+    gap: 8px;
+  }
+
+  &-job {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 
     .FormControl {
-        flex: 1;
-        min-width: 200px;
+      flex: 1 1 220px;
+      width: auto;
+      max-width: 420px;
     }
-}
+  }
 
-.HomepageBlocks-whitelistActions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-    margin: 10px 0 4px;
-}
-
-.HomepageBlocks-whitelistTestResult {
+  &-list {
+    margin: 6px 0;
+    padding-inline-start: 18px;
     font-size: 13px;
-}
+    line-height: 1.6;
+    overflow-wrap: anywhere;
 
-.HomepageBlocks-whitelistScan {
-    margin-top: 12px;
-    border-top: 1px dashed #444;
-    padding-top: 8px;
-}
-
-.HomepageBlocks-progress {
-    margin: 8px 0;
-}
-
-.HomepageBlocks-progressBar {
-    height: 8px;
-    background: rgba(255, 255, 255, 0.12);
-    border-radius: 4px;
-    overflow: hidden;
-}
-
-.HomepageBlocks-progressFill {
-    height: 100%;
-    background: #4a9eff;
-    transition: width 0.3s ease;
-
-    &.is-done {
-        background: #4caf50;
+    .Button--link {
+      padding: 0 4px;
     }
+  }
 
-    &.is-error {
-        background: #f44336;
-    }
-}
+  &-declined {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 6px;
+  }
 
-.HomepageBlocks-progressText {
-    font-size: 12px;
-    color: var(--muted-color, #bbb);
-    margin-top: 4px;
-}
-
-.HomepageBlocks-whitelistProblems {
-    margin: 4px 0 0;
-    padding-left: 18px;
-    font-size: 12px;
-
-    li {
-        margin-bottom: 3px;
-        overflow-wrap: anywhere;
-    }
-}
-
-.HomepageBlocks-ok {
-    color: #4caf50;
-}
-
-.HomepageBlocks-warn {
-    color: #ffb74d;
-}
-
-.HomepageBlocks-err {
-    color: #ff5252;
-}
-
-// Advanced Filters: toggle-reveal group (grid-rows animation — no fixed max-height for this
-// long section), filter switches grid, Type chips, parser <details>, index card + preview table.
-.HomepageBlocks-advGroup {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
+  &-choices {
     margin: 0;
-    transition: grid-template-rows 0.35s ease, opacity 0.25s ease, margin 0.25s ease;
+    padding: 0;
+    border: 0;
 
-    &.is-open {
-        grid-template-rows: 1fr;
-        opacity: 1;
-        margin-bottom: 15px;
+    legend {
+      width: auto;
+      margin: 0 0 6px;
+      padding: 0;
+      border: 0;
+      color: var(--heading-color);
+      font-size: 14px;
+      font-weight: bold;
     }
-}
 
-.HomepageBlocks-advInner {
-    min-height: 0;
-    overflow: hidden;
-    max-width: 900px;
-    padding-top: 4px;
-}
+    .checkbox {
+      margin: 6px 0;
+      font-weight: normal;
+    }
+  }
 
-.HomepageBlocks-advFilters {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  &-support {
+    align-self: flex-start;
+  }
+
+  &-tagGroups {
+    > .Button {
+      margin-top: 10px;
+    }
+  }
+
+  &-tagGroup {
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--control-bg);
+    border-radius: var(--border-radius);
+  }
+
+  &-tagGroupHead {
+    display: flex;
     gap: 8px;
-    margin-bottom: 12px;
-}
+    margin-bottom: 10px;
 
-.HomepageBlocks-advFilter {
-    position: relative;
+    .FormControl {
+      flex: 1;
+      max-width: 340px;
+    }
+
+    .Button {
+      flex: none;
+    }
+  }
+
+  &-tagGroupTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    button {
+      padding: 4px 11px;
+      border: 1px solid var(--control-bg);
+      border-radius: 999px;
+      background: none;
+      color: var(--text-color);
+      font-size: 12px;
+      line-height: 1.5;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+
+      &:hover {
+        border-color: var(--primary-color);
+      }
+
+      &.is-on {
+        border-color: var(--primary-color);
+        background: var(--primary-color);
+        color: var(--button-primary-color, #fff);
+        font-weight: bold;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  &-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    transition: opacity 0.2s ease;
+
+    &[inert] {
+      opacity: 0.45;
+    }
+  }
+
+  &-filterGroup {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      width: 100%;
+      margin: 0 0 8px;
+      padding: 0 0 6px;
+      border: 0;
+      border-bottom: 1px solid var(--control-bg);
+      color: var(--muted-color);
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  }
+
+  &-filterGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(~"min(250px, 100%)", 1fr));
+    gap: 6px 12px;
+  }
+
+  &-filter {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: 10px;
     margin: 0;
-    padding: 9px 10px;
-    border: 1px solid var(--control-bg, #e7edf3);
-    border-radius: 6px;
-    cursor: pointer;
+    padding: 8px 10px;
+    border-radius: var(--border-radius);
     font-weight: normal;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
 
     &:hover {
-        border-color: var(--primary-color, #4a9eff);
+      background: var(--control-bg);
     }
 
-    &:has(input:checked) {
-        border-color: var(--primary-color, #4a9eff);
-        background: var(--control-body-bg-mix, rgba(74, 158, 255, 0.06));
-    }
-
-    &.is-unavailable {
-        opacity: 0.55;
-        cursor: not-allowed;
+    &.is-missing {
+      opacity: 0.55;
+      cursor: default;
     }
 
     input {
-        margin-top: 3px;
-        flex: none;
+      flex: none;
+      margin: 3px 0 0;
     }
-}
 
-.HomepageBlocks-advFilterText {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    padding-right: 44px; // room for the "index" tag
+    strong,
+    small {
+      display: block;
+    }
 
     small {
-        color: var(--muted-color, #888);
-        font-size: 12px;
-        line-height: 1.35;
+      color: var(--muted-color);
+      font-size: 12px;
+      line-height: 1.4;
     }
-}
+  }
 
-.HomepageBlocks-advTag {
-    position: absolute;
-    top: 6px;
-    right: 8px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--control-bg, #e7edf3);
-    color: var(--muted-color, #888);
-    font-size: 10px;
-    line-height: 16px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.HomepageBlocks-advBox {
-    margin: 14px 0;
-    padding: 12px 14px;
-    border: 1px solid var(--control-bg, #e7edf3);
-    border-radius: 8px;
-
-    > .HomepageBlocks-pointsHeading:first-child {
-        margin-top: 0;
-    }
-}
-
-.HomepageBlocks-advDetails > summary {
-    cursor: pointer;
-    font-weight: 600;
-    margin: -2px 0 6px;
-}
-
-.HomepageBlocks-advInline {
+  &-progress {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px 20px;
-    margin-bottom: 6px;
+    flex-direction: column;
+    gap: 6px;
+  }
 
-    .checkbox {
-        margin: 0;
+  &-progressBar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--control-bg);
+  }
+
+  &-progressFill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--primary-color);
+    transition: width 0.3s ease;
+
+    &.is-done {
+      background: var(--homepage-blocks-ok);
     }
-}
 
-.HomepageBlocks-advCheck {
-    margin-bottom: 8px;
-
-    .checkbox {
-        margin: 0;
+    &.is-error {
+      background: var(--homepage-blocks-err);
     }
-}
+  }
 
-.HomepageBlocks-advUnits {
-    margin-top: 10px;
-}
-
-.HomepageBlocks-advLabels {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 0 16px;
-}
-
-.HomepageBlocks-advStatus {
-    margin: 8px 0;
+  &-progressText {
+    color: var(--muted-color);
     font-size: 13px;
+    line-height: 1.5;
+  }
 
-    > div {
-        margin-top: 3px;
-    }
-}
-
-.HomepageBlocks-advPreview {
-    margin-top: 14px;
-    padding-top: 10px;
-    border-top: 1px dashed var(--control-bg, #444);
-
-    > label {
-        display: block;
-        margin-bottom: 4px;
-    }
-
-    .HomepageBlocks-whitelistSecretRow .FormControl {
-        max-width: 180px;
-    }
-}
-
-.HomepageBlocks-advPreviewTitle {
-    margin: 10px 0 6px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.HomepageBlocks-advTable {
+  &-table {
     width: 100%;
-    max-width: 640px;
+    margin-top: 12px;
     border-collapse: collapse;
     font-size: 13px;
 
+    caption {
+      padding: 0 0 8px;
+      color: var(--heading-color);
+      font-weight: bold;
+      text-align: start;
+    }
+
     th,
     td {
-        padding: 4px 8px;
-        border-bottom: 1px solid var(--control-bg, #e7edf3);
-        text-align: left;
+      padding: 5px 10px 5px 0;
+      border-bottom: 1px solid var(--control-bg);
+      text-align: start;
+      overflow-wrap: anywhere;
     }
 
-    th {
-        color: var(--muted-color, #888);
-        font-weight: 600;
+    tbody th {
+      color: var(--muted-color);
+      font-weight: normal;
     }
 
-    tr.is-diff td:nth-child(2) {
-        color: #ffb74d;
-        font-weight: 600;
+    .is-different td {
+      color: var(--homepage-blocks-warn);
+      font-weight: bold;
     }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .HomepageBlocks-advGroup,
-    .HomepageBlocks-whitelistGroup {
-        transition: none;
-    }
-}
-
-// ──────────── Phones (Flarum's @phone breakpoint) ────────────
-// Everything stacks full-width, nothing may overflow to the right, selects match the
-// height of text inputs, and action buttons are centred / full-width.
-@media (max-width: 767px) {
-    // Overflow guard for every custom group rendered by the extension.
-    .HomepageBlocks-lengthGroup,
-    .HomepageBlocks-pointsGroup,
-    .HomepageBlocks-linksEditor,
-    .HomepageBlocks-whitelistGroup,
-    .HomepageBlocks-whitelistInner,
-    .HomepageBlocks-advGroup,
-    .HomepageBlocks-advInner,
-    .HomepageBlocks-advBox {
-        max-width: 100%;
-        min-width: 0;
-        box-sizing: border-box;
-    }
-
-    .HomepageBlocks-advFilters,
-    .HomepageBlocks-advLabels {
-        grid-template-columns: 1fr;
-    }
-
-    .HomepageBlocks-advPreview .HomepageBlocks-whitelistSecretRow .FormControl {
-        max-width: none;
-    }
-
-    .HomepageBlocks-advTable {
-        font-size: 12px;
-    }
-
-    // Selects rendered by the extension get the same box as Flarum's text inputs
-    // (36px tall) instead of the browser's default, shorter select.
-    .HomepageBlocks-pointsField select.FormControl,
-    .HomepageBlocks-lengthField select.FormControl,
-    .HomepageBlocks-whitelistField select.FormControl,
-    .tryhackx-homepage-blocks-Page select.FormControl,
-    .tryhackx-homepage-blocks-settings select.FormControl {
-        height: 36px;
-        min-height: 36px;
-        padding-top: 0;
-        padding-bottom: 0;
-        line-height: 34px;
-        box-sizing: border-box;
-    }
-
-    // Title / content length rows: min, max and the "restore defaults" button stack.
-    .HomepageBlocks-lengthRow {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
-        width: 100%;
-    }
-
-    .HomepageBlocks-lengthField {
-        width: 100%;
-
-        .FormControl {
-            width: 100%;
-            min-width: 0;
-        }
-    }
-
-    .HomepageBlocks-lengthDefault {
-        width: 100%;
-        margin-bottom: 0;
-    }
-
-    // Points-based rate limiting: one field per line, full width.
-    .HomepageBlocks-pointsRow {
-        flex-direction: column;
-        flex-wrap: nowrap;
-        gap: 12px;
-        max-width: none;
-    }
-
-    .HomepageBlocks-pointsField {
-        width: 100%;
-        flex: 1 1 auto;
-    }
-
-    // Custom links editor: let the table scroll inside its own box instead of the page.
-    .HomepageBlocks-linksEditor {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .HomepageBlocks-linksAdd {
-        width: 100%;
-    }
-
-    // Whitelist sync section
-    .HomepageBlocks-whitelistInner {
-        max-width: none;
-    }
-
-    .HomepageBlocks-whitelistField {
-        width: 100%;
-        min-width: 0;
-
-        &--small {
-            width: 100%;
-        }
-
-        .FormControl {
-            width: 100%;
-            min-width: 0;
-        }
-    }
-
-    .HomepageBlocks-whitelistStack .HomepageBlocks-whitelistTrackerHosts {
-        max-width: none;
-    }
-
-    .HomepageBlocks-whitelistRow {
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    // Secret row: input takes the whole line, the buttons wrap below it and are centred.
-    .HomepageBlocks-whitelistSecretRow {
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px;
-
-        .FormControl {
-            flex: 1 1 100%;
-            width: 100%;
-            min-width: 0;
-        }
-
-        .Button {
-            flex: 1 1 auto;
-            min-width: 120px;
-            text-align: center;
-        }
-    }
-
-    // Test connection / Scan / Cancel / Resume: full-width, centred buttons; result text below.
-    .HomepageBlocks-whitelistActions {
-        justify-content: center;
-        gap: 8px;
-
-        .Button {
-            width: 100%;
-            text-align: center;
-        }
-    }
-
-    .HomepageBlocks-whitelistTestResult {
-        flex: 1 1 100%;
-        text-align: center;
-    }
+  }
 }

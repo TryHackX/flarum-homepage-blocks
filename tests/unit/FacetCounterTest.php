@@ -17,8 +17,8 @@ class FacetCounterTest extends TestCase
                 'title' => '  matrix ',
                 'user' => '',
                 'dateInterval' => '1w',
-                'ratingInterval' => '0',      // "All" in the UI
-                'author' => 'admin',          // not a panel filter
+                'ratingInterval' => '0',
+                'author' => 'admin',
                 'tag' => ['x'],
                 'q' => 'search',
             ])
@@ -37,14 +37,21 @@ class FacetCounterTest extends TestCase
         $this->assertNull(FacetCounter::normaliseSlug(null));
         $this->assertNull(FacetCounter::normaliseSlug(['pl']));
         $this->assertNull(FacetCounter::normaliseSlug(str_repeat('x', 101)));
+        $this->assertNull(FacetCounter::normaliseSlug("\xFF"), 'a broken byte would make every key the same');
         $this->assertSame('full-hd-1080p', FacetCounter::normaliseSlug('full-hd-1080p'));
     }
 
     #[Test]
-    public function heavy_means_a_title_or_user_of_three_characters_or_more(): void
+    public function heavy_means_a_title_or_user_of_two_characters_or_more(): void
     {
         $this->assertFalse(FacetCounter::isHeavy([]));
-        $this->assertFalse(FacetCounter::isHeavy(['title' => 'ab', 'dateInterval' => '1w']));
+        $this->assertFalse(FacetCounter::isHeavy(['title' => 'a', 'dateInterval' => '1w']));
+        $this->assertTrue(FacetCounter::isHeavy(['title' => 'ab']));
+        $this->assertTrue(FacetCounter::isHeavy(['title' => '功']), 'one character is a word in Chinese and Japanese');
+        $this->assertTrue(FacetCounter::isHeavy(['-title' => 'abc']), 'core negates a filter with a leading minus');
+        $this->assertFalse(FacetCounter::isHeavy(['title' => '  a ']));
+        $this->assertSame(FacetCounter::heavyKey(['title' => 'Matrix ', 'tag' => ['x']]), FacetCounter::heavyKey(['title' => 'matrix', 'dateInterval' => '1w']), 'tags, dates and the sort do not make a new search');
+        $this->assertNotSame(FacetCounter::heavyKey(['title' => 'matrix']), FacetCounter::heavyKey(['-title' => 'matrix']));
         $this->assertTrue(FacetCounter::isHeavy(['title' => 'abc']));
         $this->assertTrue(FacetCounter::isHeavy(['user' => 'żół']));
     }
@@ -60,7 +67,6 @@ class FacetCounterTest extends TestCase
     #[Test]
     public function without_a_magnet_survives_normalisation(): void
     {
-        // The panel sends yes / no — a bare "0" would be dropped as "All".
         $this->assertSame(['hasMagnet' => 'no'], FacetCounter::normaliseFilters(['hasMagnet' => 'no']));
     }
 }

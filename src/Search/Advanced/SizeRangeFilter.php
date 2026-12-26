@@ -4,11 +4,6 @@ namespace TryHackX\HomepageBlocks\Search\Advanced;
 
 use TryHackX\HomepageBlocks\Meta\MetaExtractor;
 
-/**
- * `filter[sizeRange]=10GB..2TB` — release size (index). Each bound is a number with an
- * optional unit (B, KB/KiB … TB/TiB; none = GB), converted exactly like the index was
- * (binary or decimal units, admin setting).
- */
 class SizeRangeFilter extends AbstractMetaRangeFilter
 {
     public function getFilterKey(): string

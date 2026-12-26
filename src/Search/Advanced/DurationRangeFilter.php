@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[durationRange]=..90` — running time in minutes (index; an average episode for a series).
- */
 class DurationRangeFilter extends AbstractMetaRangeFilter
 {
     public function getFilterKey(): string

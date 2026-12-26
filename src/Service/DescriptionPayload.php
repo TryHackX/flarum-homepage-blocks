@@ -28,6 +28,7 @@ final class DescriptionPayload
     public const FAILED = ['error', 'invalid', 'too_long', 'too_big'];
     public const STATES = ['published', 'waiting', 'proposed', 'unchanged', 'withdrawn', 'declined', 'error'];
     public const DECLINED = ['declined', 'removed'];
+    public const RETRY = ['not_registered', 'other_topic'];
 
     public static function topics(int $discussionId, int $postId, ?string $url, ?array $author, ?\DateTimeInterface $editedAt, ?string $content, int $maxChars, array $hashes, int $maxHashes = self::MAX_HASHES, ?array $tags = null): array
     {
@@ -76,7 +77,7 @@ final class DescriptionPayload
         return $out;
     }
 
-    public static function plan(?array $sent, bool $visible, bool $private, array $present, array $eligible): array
+    public static function plan(?array $sent, bool $visible, array $present, array $eligible): array
     {
         $sentHashes = array_values(array_unique($sent['hashes'] ?? []));
         $here = array_flip($present);
@@ -88,7 +89,7 @@ final class DescriptionPayload
             $withdraw = [];
         } else {
             $describe = [];
-            $withdraw = $sent === null ? ($private ? [] : $eligible) : (!empty($sent['visible']) ? $kept : []);
+            $withdraw = !empty($sent['visible']) ? $kept : [];
         }
         return [
             'describe' => $describe,

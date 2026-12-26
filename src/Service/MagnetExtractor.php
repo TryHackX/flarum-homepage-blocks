@@ -2,18 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Service;
 
-/**
- * Wyciąga info-hashe magnetów z treści posta (surowy XML s9e po sformatowaniu LUB
- * czysty tekst). Źródła, w tej kolejności:
- *
- *   1. ciała tagów <MAGNET>…</MAGNET> (BBCode [magnet] z tryhackx/flarum-magnet-link),
- *   2. zdekodowany tekst całego posta: URI `magnet:?…` oraz fragmenty `btih:<hash>`,
- *   3. (opcjonalnie) gołe 40-znakowe hex — po usunięciu poddrzew <URL>, <CODE>, <C>,
- *      <EMAIL>, w których commit-SHA / IOC-e są niemal pewnymi fałszywymi trafieniami.
- *
- * Wynik: [hash (lowercase hex40) => ['magnet' => string|null, 'name' => string|null]],
- * zdeduplikowany po hashu (pierwsze wystąpienie wygrywa). Base32 → hex.
- */
 final class MagnetExtractor
 {
     /**
@@ -32,7 +20,6 @@ final class MagnetExtractor
             }
         };
 
-        // 1) <MAGNET> bodies (strip s9e <s>/<e> markers, decode entities)
         if (stripos($xmlOrText, '<MAGNET') !== false && preg_match_all('/<MAGNET[^>]*>(.*?)<\/MAGNET>/is', $xmlOrText, $m)) {
             foreach ($m[1] as $body) {
                 $body = preg_replace('/<s>.*?<\/s>/is', '', $body);
@@ -44,10 +31,10 @@ final class MagnetExtractor
             }
         }
 
-        // 2) decoded full text: magnet URIs and btih fragments
         $text = html_entity_decode($xmlOrText, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        if (preg_match_all('/magnet:\?[^\s"\'<>\[\]]+/i', $text, $mm)) {
+        if (preg_match_all('/magnet:\?(?:(?!\[\/)[^\s"\'<>])+/i', $text, $mm)) {
             foreach ($mm[0] as $uri) {
+                while (str_ends_with($uri, ']') && substr_count($uri, ']') > substr_count($uri, '[')) $uri = substr($uri, 0, -1);
                 foreach (self::hashesFromMagnet($uri) as [$hash, $name]) {
                     $add($hash, $uri, $name);
                 }
@@ -60,7 +47,6 @@ final class MagnetExtractor
             }
         }
 
-        // 3) bare 40-hex (opt-in) — outside URLs / code / emails
         if ($bareHashes) {
             $stripped = preg_replace('/<(URL|CODE|C|EMAIL)\b[^>]*>.*?<\/\1>/is', ' ', $xmlOrText) ?? $xmlOrText;
             $stripped = html_entity_decode(strip_tags($stripped), ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -72,13 +58,7 @@ final class MagnetExtractor
         return $found;
     }
 
-    // ───────── "Only sync magnets that point at our tracker" ─────────
-
     /**
-     * Keeps only the entries whose magnet URI announces to one of $hosts (see magnetPointsAt()).
-     * Entries without a magnet (bare btih: fragments / bare 40-hex) never match — the tracker
-     * cannot be inferred from a hash alone. Returns [kept entries, skipped entries] (same shape).
-     *
      * @param  array<string, array{magnet: ?string, name: ?string}> $found  output of extract()
      * @param  string[] $hosts  configured hosts, see parseHostList()
      * @return array{0: array<string, array{magnet: ?string, name: ?string}>, 1: array<string, array{magnet: ?string, name: ?string}>}
@@ -98,7 +78,6 @@ final class MagnetExtractor
         return [$kept, $skipped];
     }
 
-    /** True when at least one `tr=` announce URL of the magnet has a host from $hosts (case-insensitive). */
     public static function magnetPointsAt(string $magnet, array $hosts): bool
     {
         if (!$hosts) return false;
@@ -114,7 +93,6 @@ final class MagnetExtractor
         return false;
     }
 
-    /** Lowercase hosts of every `tr=` parameter of a magnet URI (deduplicated). @return string[] */
     public static function trackerHostsOf(string $magnet): array
     {
         if (!preg_match_all('/[?&]tr=([^&\s]+)/i', $magnet, $m)) return [];
@@ -127,8 +105,6 @@ final class MagnetExtractor
     }
 
     /**
-     * Admin setting → host list: comma / semicolon / whitespace / newline separated entries, each a
-     * hostname, an IP, `host:port` or a full URL. Normalised to lowercase hosts, deduplicated.
      * @return string[]
      */
     public static function parseHostList(string $raw): array
@@ -141,15 +117,12 @@ final class MagnetExtractor
         return array_keys($out);
     }
 
-    /** Lowercase host of a URL, a `host:port` pair or a bare hostname / IP; null when unparsable. */
     public static function hostOf(string $s): ?string
     {
         $s = trim($s);
         if ($s === '') return null;
         $host = preg_match('#^[a-z][a-z0-9+.\-]*://#i', $s) ? parse_url($s, PHP_URL_HOST) : parse_url('//' . $s, PHP_URL_HOST);
         if (!is_string($host) || $host === '') {
-            // parse_url() rejects a few odd shapes (e.g. "host:port/path" without scheme) — fall back to
-            // "everything before the first ':' or '/'", which is all we need for a hostname / IPv4.
             if (!preg_match('#^([a-z0-9._\-]+)(?::\d+)?(?:[/?\#]|$)#i', $s, $m)) return null;
             $host = $m[1];
         }
@@ -176,7 +149,6 @@ final class MagnetExtractor
         return $out;
     }
 
-    /** hex40 or base32-32 → lowercase hex40, or null. */
     public static function normalizeHash(string $raw): ?string
     {
         if (preg_match('/^[a-f0-9]{40}$/i', $raw)) return strtolower($raw);

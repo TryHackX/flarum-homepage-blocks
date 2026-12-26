@@ -2,14 +2,6 @@
 
 use Illuminate\Database\Schema\Builder;
 
-/*
- * Sprzątanie po wycięciu funkcji "random" i "Custom Links" (v2.4.0).
- *
- * Ustawienia tych funkcji żyją w rdzeniowej tabeli klucz-wartość `settings`,
- * więc samo usunięcie kodu ich nie kasuje — zostają jako osierocone wiersze.
- * Ta migracja usuwa je przy `php flarum migrate`, więc aktualizacja na docelowej
- * stronie posprząta też bazę. Uruchamiana raz; brak wartości = nic do usunięcia.
- */
 return [
     'up' => function (Builder $schema) {
         $schema->getConnection()->table('settings')->whereIn('key', [
@@ -22,8 +14,6 @@ return [
         ])->delete();
     },
 
-    // Nieodwracalne: usuniętych wartości ustawień nie odtwarzamy (były ustawiane
-    // przez administratora, nie mamy ich kopii). Rollback to no-op.
     'down' => function (Builder $schema) {
     },
 ];

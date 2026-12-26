@@ -13,18 +13,6 @@ use Flarum\User\User;
 use PHPUnit\Framework\Attributes\Test;
 use TryHackX\HomepageBlocks\Meta\MetaIndexer;
 
-/**
- * "More filters": the metadata index, every filter through GET /api/discussions, the
- * size / year sorts, the admin index endpoints and the facets' Type counts.
- *
- * Fixture (guest-visible unless noted; first post = "Rozmiar: …" style release text):
- *   1 movie   Ocalony (2013)                13.49 GB, 2 h 1 min, IMDb 7.5   10 days old, 1 post
- *   2 series  Dr House (2004 - 2012)        609,87 GiB, 8 seasons, 177 ep.   2 days old, 3 posts
- *   3 series  Beast Games (2024-)            5.48 GiB, 10 episodes (running)  1 day old
- *   4 —       Witamy na forum                (not a release)                  1 day old
- *   5 series  Private show (2020)  private → invisible to guests
- *   6 movie   Short (2020) [1 GB]  tagged "seriale" — a tag never makes it a series
- */
 class AdvancedFiltersTest extends TestCase
 {
     use RetrievesAuthorizedUsers;
@@ -81,7 +69,6 @@ class AdvancedFiltersTest extends TestCase
         ]);
     }
 
-    /** Change a setting after boot (setting() only applies before the app starts). */
     protected function set(string $key, string $value): void
     {
         $this->app()->getContainer()->make(SettingsRepositoryInterface::class)->set('tryhackx-homepage-blocks.' . $key, $value);
@@ -96,7 +83,6 @@ class AdvancedFiltersTest extends TestCase
         } while (! $r['done']);
     }
 
-    /** Ids the discussion list returns for these filters (guest unless $as). */
     protected function ids(array $filter, ?string $sort = null, ?int $as = null): array
     {
         $params = ['filter' => $filter];
@@ -209,7 +195,6 @@ class AdvancedFiltersTest extends TestCase
         $this->assertSame([6, 3, 1, 2, 4], $this->ids([], 'hbSize'));
         $this->assertSame(4, $this->ids([], '-hbYear')[4], 'no year → last');
 
-        // Switched off in the admin: still a valid sort (never an HTTP 500).
         $this->set('adv_sort_size', '0');
         $this->set('adv_enabled', '0');
         $this->assertSame([2, 1, 3, 6, 4], $this->ids([], '-hbSize'));
@@ -245,7 +230,6 @@ class AdvancedFiltersTest extends TestCase
         $this->reindex();
         $this->database()->table(MetaIndexer::TABLE)->update(['indexed_at' => Carbon::now()->subHour()]);
         $started = Carbon::now()->subSecond();
-        // Discussion 2 was re-indexed by the live listener after the batch started.
         $this->database()->table(MetaIndexer::TABLE)->where('discussion_id', 2)->update(['indexed_at' => Carbon::now()]);
 
         $stillCurrent = new \ReflectionMethod($indexer, 'stillCurrent');
@@ -283,7 +267,6 @@ class AdvancedFiltersTest extends TestCase
             $batch['status']['with_size'], $batch['status']['series'], $batch['status']['movies'],
         ]);
 
-        // A parser setting changes → every row is stale until the next rebuild.
         $this->set('meta_size_units', 'decimal');
         $status = json_decode((string) $this->send($this->request('GET', '/api/tryhackx/homepage/meta/status', ['authenticatedAs' => 1]))->getBody(), true);
         $this->assertSame(6, $status['stale']);
@@ -298,7 +281,7 @@ class AdvancedFiltersTest extends TestCase
     #[Test]
     public function the_forum_payload_lists_only_enabled_and_available_filters(): void
     {
-        $this->setting('tryhackx-homepage-blocks.adv_f_views', '1'); // fof/discussion-views is not installed here
+        $this->setting('tryhackx-homepage-blocks.adv_f_views', '1');
         $response = $this->send($this->request('GET', '/api'));
         $attributes = json_decode((string) $response->getBody(), true)['data']['attributes'];
 
@@ -314,7 +297,6 @@ class AdvancedFiltersTest extends TestCase
     #[Test]
     public function the_forum_payload_is_null_while_the_feature_is_off(): void
     {
-        // The forum resource's fields are built once per app boot — set before the first request.
         $this->setting('tryhackx-homepage-blocks.adv_enabled', '0');
         $attributes = json_decode((string) $this->send($this->request('GET', '/api'))->getBody(), true)['data']['attributes'];
 

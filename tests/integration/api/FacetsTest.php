@@ -9,17 +9,6 @@ use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
 use PHPUnit\Framework\Attributes\Test;
 
-/**
- * GET /api/tryhackx/homepage/facets — the live Category / Resolution counts.
- *
- * Fixture (guest-visible unless noted):
- *   1 Drama + PL   (2 days old)
- *   2 Drama + HD   (2 days old)
- *   3 Comedy + PL  (60 days old)
- *   4 Comedy + PL + HD, title "The Matrix Reloaded" (1 hour old)
- *   5 Drama + PL   private  → invisible
- *   6 Comedy + HD  hidden   → invisible
- */
 class FacetsTest extends TestCase
 {
     protected const DRAMA = 1;
@@ -79,13 +68,11 @@ class FacetsTest extends TestCase
         return json_decode((string) $response->getBody(), true);
     }
 
-    /** Count a facet's numbers, keyed by tag id (missing = 0). */
     protected function counts(array $facet, array $tagIds): array
     {
         return array_map(fn ($id) => $facet['counts'][(string) $id] ?? 0, $tagIds);
     }
 
-    /** How many discussions the real list returns for these filters. */
     protected function listCount(array $filter): int
     {
         $response = $this->send($this->request('GET', '/api/discussions')->withQueryParams(['filter' => $filter]));
@@ -109,10 +96,8 @@ class FacetsTest extends TestCase
     public function picking_a_resolution_recounts_the_categories_and_vice_versa(): void
     {
         $facets = $this->facets(['resolution' => 'pl']);
-        // Categories among PL discussions…
         $this->assertSame([1, 2], $this->counts($facets['category'], [self::DRAMA, self::COMEDY]));
         $this->assertSame(3, $facets['category']['total']);
-        // …while the resolution list itself ignores its own pick.
         $this->assertSame([3, 2], $this->counts($facets['resolution'], [self::PL, self::HD]));
 
         $facets = $this->facets(['category' => 'drama', 'resolution' => 'hd']);
@@ -139,8 +124,7 @@ class FacetsTest extends TestCase
         $this->assertSame([1, 1], $this->counts($facets['resolution'], [self::PL, self::HD]));
         $this->assertSame(1, $facets['resolution']['total']);
 
-        // Shorter than 3 characters is ignored, exactly like the list's TitleFilter.
-        $this->assertSame(4, $this->facets(['filter' => ['title' => 'ma']])['category']['total']);
+        $this->assertSame(4, $this->facets(['filter' => ['title' => 'm']])['category']['total'], 'one letter is ignored, exactly like in the list');
     }
 
     #[Test]
@@ -173,7 +157,6 @@ class FacetsTest extends TestCase
     #[Test]
     public function only_known_filters_are_applied(): void
     {
-        // An author filter (or anything else) can't be smuggled through this endpoint.
         $facets = $this->facets(['filter' => ['author' => 'poster', 'q' => 'Alpha', 'tag' => 'comedy']]);
 
         $this->assertSame(4, $facets['category']['total']);

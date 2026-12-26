@@ -9,12 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use TryHackX\HomepageBlocks\Advanced\AdvancedSettings;
 
 /**
- * Base of the Advanced Filters API filters (`filter[<key>]=<value>`).
- *
- *  - Ignored unless the admin enabled this filter (also for direct API calls).
- *  - A malformed value is ignored rather than turned into an error.
- *  - Negation (`-key:value` in a search) selects everything the filter would NOT.
- *
  * @implements FilterInterface<DatabaseSearchState>
  */
 abstract class AbstractAdvancedFilter implements FilterInterface
@@ -25,13 +19,10 @@ abstract class AbstractAdvancedFilter implements FilterInterface
 
     abstract public function getFilterKey(): string;
 
-    /** Setting id (AdvancedSettings::FILTERS). */
     abstract protected function id(): string;
 
-    /** Parse the raw value; null = unusable (the filter is then skipped). */
     abstract protected function prepare(string $value): mixed;
 
-    /** Constrain the (nested) discussions query with a prepared value. */
     abstract protected function apply(Builder $query, mixed $prepared): void;
 
     public function filter(SearchState $state, string|array $value, bool $negate): void

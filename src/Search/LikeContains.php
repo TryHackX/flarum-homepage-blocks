@@ -2,19 +2,15 @@
 
 namespace TryHackX\HomepageBlocks\Search;
 
-/**
- * `<column> [not] like '%…%'` for user input, with the input's `%` / `_` taken literally.
- *
- * The escape character is spelled out (`escape '!'`) instead of relying on a default:
- * MySQL/MariaDB and PostgreSQL escape with a backslash by default (so a backslash the
- * user typed changed the pattern — "k\s" searched for "ks"), SQLite has no default
- * escape at all (a typed "%" stayed a wildcard). `!` needs no quoting in any of them.
- */
 final class LikeContains
 {
     public const ESCAPE = '!';
 
-    /** The "%…%" pattern for $value, its `!`, `%` and `_` escaped. */
+    public static function tooShort(string $value): bool
+    {
+        return mb_strlen($value) < (preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', $value) ? 1 : 2);
+    }
+
     public static function pattern(string $value): string
     {
         return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value) . '%';

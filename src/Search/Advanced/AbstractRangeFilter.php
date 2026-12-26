@@ -4,12 +4,8 @@ namespace TryHackX\HomepageBlocks\Search\Advanced;
 
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * "min..max" on a numeric column of `discussions`.
- */
 abstract class AbstractRangeFilter extends AbstractAdvancedFilter
 {
-    /** Column, qualified ("discussions.view_count"). */
     abstract protected function column(): string;
 
     /** @return array{0: int|float, 1: int|float} the column's sane range (bounds are clamped into it) */

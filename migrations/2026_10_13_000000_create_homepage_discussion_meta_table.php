@@ -3,12 +3,6 @@
 use Flarum\Database\Migration;
 use Illuminate\Database\Schema\Blueprint;
 
-/*
- * Advanced Filters index: release data read from each discussion's title and first post
- * (see Meta\MetaExtractor / Meta\MetaIndexer). One row per discussion, removed with it.
- * Every filterable column is indexed — the filters run `discussions.id IN (SELECT
- * discussion_id FROM … WHERE <column> …)`, so the lookup starts from these indexes.
- */
 return Migration::createTable('homepage_discussion_meta', function (Blueprint $table) {
     $table->unsignedInteger('discussion_id')->primary();
     $table->unsignedBigInteger('size_bytes')->nullable()->index();

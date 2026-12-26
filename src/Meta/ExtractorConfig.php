@@ -4,24 +4,17 @@ namespace TryHackX\HomepageBlocks\Meta;
 
 use Flarum\Settings\SettingsRepositoryInterface;
 
-/**
- * What {@see MetaExtractor} looks for — every rule is an admin setting, because the
- * extension is public and every forum writes its release posts differently.
- *
- * Label lists are comma / newline separated, compared case-insensitively and always
- * regex-quoted (never interpreted as patterns). An empty setting means "default".
- */
 final class ExtractorConfig
 {
     public const SIZE_SOURCES = ['magnet', 'post', 'title'];
 
-    /** Defaults, keyed by the setting suffix (`tryhackx-homepage-blocks.meta_<key>`). */
     public const DEFAULTS = [
         'size_sources' => 'magnet,post,title',
         'size_units' => 'binary',
         'size_labels' => 'Rozmiar, Size, Total size, Wielkość, Rozmiar całkowity',
         'kind_labels' => 'Serial, Typ, Type, Rodzaj',
         'series_values' => 'Series, Serial, Miniserial, Miniseries, Sitcom',
+        'other_values' => 'Music, Muzyka, Album, Game, Gra, Video Game, Software, Program, Aplikacja, App, E-book, Ebook, Książka, Audiobook, Komiks',
         'seasons_labels' => 'Sezony, Seasons, Liczba sezonów',
         'episodes_labels' => 'Epizody, Odcinki, Episodes, Ilość odcinków, Liczba odcinków',
         'year_labels' => 'Rok premiery, Rok produkcji, Rok wydania, Year, Released',
@@ -29,9 +22,9 @@ final class ExtractorConfig
         'series_from_counts' => '1',
         'series_from_pattern' => '1',
         'seasons_from_pattern' => '1',
+        'language_words' => "pl: PL, Polish, Polski, Lektor, Dubbing, Napisy\nen: EN, ENG, English, Angielski\nde: GER, German, Deutsch\nfr: FRE, French\nes: SPA, Spanish\nit: ITA, Italian\nja: JPN, JAP, Japanese\nko: KOR, Korean\nmulti: Multi",
     ];
 
-    /** Caps for admin input (defence against huge setting values). */
     private const MAX_LABELS = 30;
     private const MAX_LABEL_LENGTH = 60;
 
@@ -51,6 +44,7 @@ final class ExtractorConfig
         public readonly array $sizeLabels,
         public readonly array $kindLabels,
         public readonly array $seriesValues,
+        public readonly array $otherValues,
         public readonly array $seasonsLabels,
         public readonly array $episodesLabels,
         public readonly array $yearLabels,
@@ -58,6 +52,7 @@ final class ExtractorConfig
         public readonly bool $seriesFromCounts,
         public readonly bool $seriesFromPattern,
         public readonly bool $seasonsFromPattern,
+        public readonly array $languages,
     ) {
     }
 
@@ -96,7 +91,6 @@ final class ExtractorConfig
                 $sources[] = $source;
             }
         }
-        // "none" (or anything without a known source) switches size detection off.
 
         return new self(
             $sources,
@@ -104,6 +98,7 @@ final class ExtractorConfig
             self::list($get('size_labels')),
             self::list($get('kind_labels')),
             self::list($get('series_values')),
+            self::list($get('other_values')),
             self::list($get('seasons_labels')),
             self::list($get('episodes_labels')),
             self::list($get('year_labels')),
@@ -111,14 +106,10 @@ final class ExtractorConfig
             $get('series_from_counts') === '1',
             $get('series_from_pattern') === '1',
             $get('seasons_from_pattern') === '1',
+            MediaWords::languages($get('language_words')),
         );
     }
 
-    /**
-     * Short fingerprint of everything that changes extraction results. Stored with each
-     * indexed row, so the admin can tell which rows were built with older settings.
-     * {@see MetaExtractor::VERSION} covers changes to the parsing code itself.
-     */
     public function signature(): string
     {
         return substr(sha1(json_encode([MetaExtractor::VERSION, get_object_vars($this)]) ?: ''), 0, 8);

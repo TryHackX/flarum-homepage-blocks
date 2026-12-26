@@ -14,40 +14,29 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Arr;
+use TryHackX\HomepageBlocks\Meta\MediaWords;
+use TryHackX\HomepageBlocks\Meta\MetaIndexer;
 
-/**
- * Faceted tag counts for the Advanced Filters "Category" and "Resolution" lists.
- *
- * The lists used to show each tag's global `discussion_count`, which ignores every
- * other active filter — pick a resolution, a time interval or a title and a
- * category still claimed "(12)" while the list came back empty. Here each option's
- * number is exactly what the discussion list returns when that option is picked
- * together with all the OTHER active filters:
- *
- *   - category counts = discussions matching every filter except the category,
- *     grouped by tag;
- *   - resolution counts = the same, except the resolution.
- *
- * The filters are applied through the very same {@see FilterManager} set-up as
- * core's DiscussionSearcher (core + Tags + this extension's title/user/interval
- * filters, + anything other extensions registered), on the same
- * `Discussion::whereVisibleTo($actor)` base query, so counts can't drift from the
- * list and never include discussions the actor can't see.
- */
 class FacetCounter
 {
-    /** Filters the Advanced Filters panel may send (besides the two tag facets). */
     public const FILTER_KEYS = [
         'title', 'user', 'dateInterval', 'ratingInterval',
-        // "More filters" (each one still checks its own admin switch when applied)
         'mediaType', 'createdRange', 'activeRange', 'viewsRange', 'ratingRange', 'ratingCountRange',
         'repliesRange', 'sizeRange', 'seasonsRange', 'episodesRange', 'yearRange', 'durationRange',
         'imdbRange', 'filmwebRange', 'hasMagnet', 'steamRange', 'ratedRange', 'clicksRange', 'clicksTopRange',
-        'clickedRange',
+        'clickedRange', 'quality', 'mediaSource', 'mediaLanguage',
     ];
 
-    /** Seconds a result is cached (per guest-or-user + filter set). */
     public const CACHE_TTL = 60;
+
+    protected const CACHEABLE = [
+        'dateInterval' => ['today', '1d', '1w', '2w', '1m', '3m', '6m', '1y'],
+        'ratingInterval' => ['today', '1d', '1w', '2w', '1m', '3m', '6m', '1y'],
+        'mediaType' => ['movie', 'series'],
+        'hasMagnet' => ['yes', 'no'],
+        'quality' => MediaWords::QUALITIES,
+        'mediaSource' => MediaWords::SOURCES,
+    ];
 
     public function __construct(
         protected Container $container,
@@ -58,52 +47,59 @@ class FacetCounter
     }
 
     /**
-     * @param array<string, string> $filters  normalised by {@see normaliseFilters()}
-     * With $mediaTypes (the Type filter is on) the result also has
-     * `mediaType: {total, movie, series}` — the Type options' counts under every other
-     * filter, both tag picks included.
-     *
-     * @return array{category: array{total: int, counts: array<string, int>}, resolution: array{total: int, counts: array<string, int>}, mediaType?: array{total: int, movie: int, series: int}}
+     * @param array<string, string> $filters
+     * @param array<string, string|null> $picked slug picked in each tag list
+     * @param array<int, string> $choices filters of MetaIndexer::CHOICES to count
+     * @return array<string, array<string, mixed>>
      */
-    public function count(User $actor, array $filters, ?string $category, ?string $resolution, bool $mediaTypes = false): array
+    public function count(User $actor, array $filters, array $picked, bool $mediaTypes = false, array $choices = []): array
     {
-        $compute = function () use ($actor, $filters, $category, $resolution, $mediaTypes) {
-            $visibleTags = Tag::query()->whereVisibleTo($actor)->pluck('id')->all();
+        $tags = Tag::query()->whereVisibleTo($actor)->pluck('id', 'slug')->all();
+        $slugs = array_filter($picked, fn (?string $slug): bool => $slug !== null);
 
-            $categoryFacet = $this->facet($actor, $this->withTags($filters, $resolution), $visibleTags);
-            $resolutionFacet = $category === $resolution
-                ? $categoryFacet
-                : $this->facet($actor, $this->withTags($filters, $category), $visibleTags);
+        if (array_diff($slugs, array_keys($tags))) {
+            return array_fill_keys(array_keys($picked), ['total' => 0, 'counts' => []])
+                + ($mediaTypes ? ['mediaType' => ['total' => 0, 'movie' => 0, 'series' => 0]] : [])
+                + array_fill_keys($choices, ['total' => 0, 'counts' => []]) + ['total' => 0];
+        }
 
-            $out = ['category' => $categoryFacet, 'resolution' => $resolutionFacet];
-            if ($mediaTypes) {
-                $out['mediaType'] = $this->mediaTypeFacet($actor, $this->withTags($filters, $category, $resolution));
+        $compute = function () use ($actor, $filters, $picked, $slugs, $mediaTypes, $choices, $tags): array {
+            $visibleTags = array_values($tags);
+            $everything = $this->withTags($filters, ...array_values($slugs));
+            $counts = [];
+
+            foreach ($picked as $list => $slug) {
+                $others = $slug === null ? $everything : $this->withTags($filters, ...array_values(array_diff_key($slugs, [$list => 1])));
+                $counts[$list] = $slug === null && isset($shared) ? $shared : $this->facet($actor, $others, $visibleTags);
+
+                if ($slug === null) {
+                    $shared = $counts[$list];
+                }
             }
 
-            return $out;
+            if ($mediaTypes) {
+                $counts['mediaType'] = $this->mediaTypeFacet($actor, $everything);
+            }
+
+            foreach ($choices as $filter) {
+                $counts[$filter] = $this->choiceFacet($actor, $everything, $filter);
+            }
+
+            $counts['total'] = $shared['total'] ?? $this->total($actor, $everything, $this->filteredState($actor, $everything));
+
+            return $counts;
         };
 
-        // Text searches are near-unique (and rate limited): caching them would only
-        // litter the cache with one-off entries. The tag / interval combinations
-        // every visitor of the homepage repeats are what's worth caching.
-        if (self::isHeavy($filters)) {
+        if (! self::isCacheable($filters)) {
             return $compute();
         }
 
-        $key = 'tryhackx-homepage-blocks.facets.' . sha1(json_encode([
-            $actor->id ? (int) $actor->id : 'guest',
-            $filters,
-            $category,
-            $resolution,
-            $mediaTypes,
-        ]));
+        $key = 'tryhackx-homepage-blocks.facets.'.sha1(json_encode([$actor->id ? (int) $actor->id : 'guest', $filters, $picked, $mediaTypes, $choices], JSON_THROW_ON_ERROR));
 
         return $this->cache->remember($key, self::CACHE_TTL, $compute);
     }
 
     /**
-     * Keep only the known filters, as trimmed, length-capped strings; drop empties.
-     *
      * @return array<string, string>
      */
     public static function normaliseFilters(mixed $raw): array
@@ -123,38 +119,59 @@ class FacetCounter
         return $out;
     }
 
-    /**
-     * A tag slug from the request, or null for "all" / anything malformed.
-     */
     public static function normaliseSlug(mixed $raw): ?string
     {
-        if (! is_string($raw) || $raw === '' || $raw === 'all' || mb_strlen($raw) > 100) {
+        if (! is_string($raw) || $raw === '' || $raw === 'all' || ! mb_check_encoding($raw, 'UTF-8') || mb_strlen($raw) > 100) {
             return null;
         }
 
         return $raw;
     }
 
-    /** "More filters" ranges no index can serve (an expression / a GROUP BY over the click log). */
     public const HEAVY_KEYS = ['steamRange', 'clicksRange', 'clicksTopRange', 'clickedRange'];
 
-    /**
-     * Does this filter set run expensive filters — the LIKE '%…%' title / user search
-     * (same 3-character threshold as TitleFilter / UserFilter) or one of HEAVY_KEYS?
-     * Those go through the rate limiter (and aren't cached).
-     */
     public static function isHeavy(array $filters): bool
     {
-        if (mb_strlen($filters['title'] ?? '') >= 3 || mb_strlen($filters['user'] ?? '') >= 3) {
-            return true;
+        return self::heavyKey($filters) !== null;
+    }
+
+    public static function heavyKey(mixed $raw): ?string
+    {
+        if (! is_array($raw)) {
+            return null;
         }
-        foreach (self::HEAVY_KEYS as $key) {
-            if (($filters[$key] ?? '') !== '') {
-                return true;
+        $parts = [];
+        foreach ($raw as $key => $value) {
+            $negated = str_starts_with((string) $key, '-');
+            $parts[$negated ? 'not' : 'is'][$negated ? substr((string) $key, 1) : $key] = $value;
+        }
+        $heavy = [];
+        foreach ($parts as $side => $filters) {
+            $filters = array_intersect_key(self::normaliseFilters($filters), array_flip(['title', 'user', ...self::HEAVY_KEYS]));
+            foreach (['title', 'user'] as $key) {
+                if (isset($filters[$key]) && LikeContains::tooShort($filters[$key])) {
+                    unset($filters[$key]);
+                }
+            }
+            if ($filters) {
+                $heavy[$side] = array_map('mb_strtolower', $filters);
+            }
+        }
+        ksort($heavy);
+
+        return $heavy ? sha1(json_encode($heavy, JSON_INVALID_UTF8_SUBSTITUTE)) : null;
+    }
+
+    public static function isCacheable(array $filters): bool
+    {
+        foreach ($filters as $key => $value) {
+            $since = in_array($key, ['dateInterval', 'ratingInterval'], true) && AbstractDateIntervalFilter::since($value) !== null;
+            if (! $since && ! in_array($value, self::CACHEABLE[$key] ?? [], true)) {
+                return false;
             }
         }
 
-        return false;
+        return true;
     }
 
     /**
@@ -164,7 +181,6 @@ class FacetCounter
     {
         $state = $this->filteredState($actor, $filters);
 
-        // A clone: total() below still needs the filtered query as it is.
         $ids = (clone $state->getQuery()->toBase())->select('discussions.id');
 
         $counts = $this->db->table('discussion_tag')
@@ -179,14 +195,8 @@ class FacetCounter
         return ['total' => $this->total($actor, $filters, $state), 'counts' => $counts];
     }
 
-    /**
-     * The "All" figure — the list total with no tag picked on this facet.
-     */
     protected function total(User $actor, array $filters, DatabaseSearchState $state): int
     {
-        // With no filter at all, Tags leaves discussions that are only in hidden
-        // tags out of the "All discussions" list — mirror that. (The per-tag counts
-        // above don't: picking a tag switches that rule off for the list too.)
         if (! $state->getActiveFilters() && class_exists(HideHiddenTagsFromAllDiscussionsPage::class)
             && $this->extensions->isEnabled('flarum-tags')) {
             $state = $this->filteredState($actor, $filters);
@@ -205,11 +215,34 @@ class FacetCounter
         $count = fn (array $f) => (int) $this->filteredState($actor, $f)->getQuery()->toBase()->getCountForPagination();
 
         return [
-            // Same "All" figure as the list / the tag facets (hidden-tags rule included).
             'total' => $this->total($actor, $filters, $this->filteredState($actor, $filters)),
             'movie' => $count($filters + ['mediaType' => 'movie']),
             'series' => $count($filters + ['mediaType' => 'series']),
         ];
+    }
+
+    /**
+     * @return array{total: int, counts: array<string, int>}
+     */
+    protected function choiceFacet(User $actor, array $filters, string $filter): array
+    {
+        unset($filters[$filter]);
+        $state = $this->filteredState($actor, $filters);
+        $column = MetaIndexer::CHOICES[$filter];
+        $counts = [];
+
+        foreach ($this->db->table(MetaIndexer::TABLE)
+            ->whereIn('discussion_id', (clone $state->getQuery()->toBase())->select('discussions.id'))
+            ->whereNotNull($column)
+            ->groupBy($column)
+            ->selectRaw("$column as value, count(*) as aggregate")
+            ->pluck('aggregate', 'value') as $value => $count) {
+            foreach (array_filter(explode(',', (string) $value)) as $one) {
+                $counts[$one] = ($counts[$one] ?? 0) + (int) $count;
+            }
+        }
+
+        return ['total' => $this->total($actor, $filters, $state), 'counts' => $counts];
     }
 
     protected function filteredState(User $actor, array $filters): DatabaseSearchState
@@ -222,15 +255,6 @@ class FacetCounter
         return $state;
     }
 
-    /**
-     * The discussion FilterManager exactly as core builds it for DiscussionSearcher
-     * (SearchServiceProvider::boot) — every filter registered through
-     * Extend\SearchDriver included — since that instance itself isn't reachable.
-     *
-     * Those registries are core internals. Should a future core rename or reshape them, fail
-     * loudly (a logged error; the list shows no counts) instead of counting without the
-     * filters — plausible-looking but wrong numbers.
-     */
     protected function filterManager(): FilterManager
     {
         $filters = $this->container->bound('flarum.search.filters')
@@ -252,10 +276,6 @@ class FacetCounter
         return $manager;
     }
 
-    /**
-     * Add the picked tag(s) (the other facet's selection) to the filters, the way the
-     * frontend does for the list (`filter[tag][]=slug`).
-     */
     protected function withTags(array $filters, ?string ...$slugs): array
     {
         $slugs = array_values(array_unique(array_filter($slugs, fn ($s) => $s !== null)));

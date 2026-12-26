@@ -1,82 +1,53 @@
-import Component from 'flarum/common/Component';
 import app from 'flarum/forum/app';
+import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
+import copyText from '../../common/copyText';
+import { forumText } from '../../common/trans';
+
+const setting = (name) => app.forum.attribute('tryhackx-homepage-blocks.' + name);
+const addresses = () => (setting('tracker_urls') || '').split('\n').flatMap((url) => url.trim() || []);
+
+export const hasTrackerInfo = () => !!setting('tracker_message') || addresses().length > 0;
 
 export default class TrackerInfo extends Component {
-    oninit(vnode) {
-        super.oninit(vnode);
-        this.copied = false;
-    }
+  view() {
+    const urls = addresses();
+    const message = setting('tracker_message');
+    const details = setting('tracker_sub_message');
 
-    view() {
-        const message = app.forum.attribute('tryhackx-homepage-blocks.tracker_message');
-        const subMessage = app.forum.attribute('tryhackx-homepage-blocks.tracker_sub_message');
-        const urlsText = app.forum.attribute('tryhackx-homepage-blocks.tracker_urls') || '';
-        const urls = urlsText.split('\n').filter((u) => u.trim());
+    return (
+      <div className="TrackerInfo">
+        {message ? <strong className="TrackerInfo-message">{message}</strong> : null}
+        {details ? <div className="TrackerInfo-subMessage">{details}</div> : null}
+        {urls.length ? (
+          <ul className="TrackerInfo-urls">
+            {urls.map((url) => (
+              <li className="TrackerInfo-url">{url}</li>
+            ))}
+          </ul>
+        ) : null}
+        {urls.length ? (
+          <Button className="Button TrackerInfo-copyBtn" icon={this.done ? 'fas fa-check' : 'fas fa-copy'} onclick={() => this.copy(urls.join('\n'))}>
+            {forumText(this.done ? 'copied' : 'copy')}
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
 
-        if (!urls.length && !message) return null;
+  copy(text) {
+    copyText(text).then(
+      () => this.show(),
+      () => app.alerts.show({ type: 'error' }, forumText('copy_failed'))
+    );
+  }
 
-        return (
-            <div className="TrackerInfo">
-                {message && (
-                    <div className="TrackerInfo-message">
-                        <strong>{message}</strong>
-                    </div>
-                )}
-                {subMessage && <div className="TrackerInfo-subMessage">{subMessage}</div>}
-                {urls.length > 0 && (
-                    <div className="TrackerInfo-urls">
-                        {urls.map((url) => (
-                            <div className="TrackerInfo-url">{url.trim()}</div>
-                        ))}
-                    </div>
-                )}
-                {urls.length > 0 && (
-                    <Button className="Button TrackerInfo-copyBtn" onclick={() => this.copyUrls(urls)} icon="fas fa-copy">
-                        {this.copied
-                            ? app.translator.trans('tryhackx-homepage-blocks.forum.copied')
-                            : app.translator.trans('tryhackx-homepage-blocks.forum.copy')}
-                    </Button>
-                )}
-            </div>
-        );
-    }
-
-    copyUrls(urls) {
-        const text = urls.map((u) => u.trim()).join('\n');
-        const copied = () => {
-            this.copied = true;
-            m.redraw();
-            setTimeout(() => {
-                this.copied = false;
-                m.redraw();
-            }, 2000);
-        };
-
-        // The Clipboard API exists only on secure (https) pages and may be refused —
-        // fall back to a selected textarea + execCommand('copy') in both cases.
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(copied, () => {
-                if (this.legacyCopy(text)) copied();
-            });
-        } else if (this.legacyCopy(text)) {
-            copied();
-        }
-    }
-
-    legacyCopy(text) {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        let ok = false;
-        try {
-            ok = document.execCommand('copy');
-        } catch (e) {}
-        document.body.removeChild(textarea);
-        return ok;
-    }
+  show() {
+    this.done = true;
+    m.redraw();
+    setTimeout(() => {
+      this.done = false;
+      m.redraw();
+    }, 2000);
+  }
 }

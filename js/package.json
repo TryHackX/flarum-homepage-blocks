@@ -1,10 +1,11 @@
 {
     "private": true,
     "name": "@tryhackx/flarum-homepage-blocks",
-    "version": "2.13.0",
+    "version": "0.0.0",
     "scripts": {
         "dev": "webpack --mode development --watch",
-        "build": "webpack --mode production"
+        "build": "webpack --mode production",
+        "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/*.test.mjs\""
     },
     "devDependencies": {
         "flarum-webpack-config": "^3.0.0",

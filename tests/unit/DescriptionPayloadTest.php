@@ -247,7 +247,7 @@ class DescriptionPayloadTest extends TestCase
     {
         $sent = ['hashes' => [$this->hash(1), $this->hash(2), $this->hash(3)], 'visible' => true];
 
-        $plan = DescriptionPayload::plan($sent, true, false, [$this->hash(1), $this->hash(3), $this->hash(4)], [$this->hash(1), $this->hash(4)]);
+        $plan = DescriptionPayload::plan($sent, true, [$this->hash(1), $this->hash(3), $this->hash(4)], [$this->hash(1), $this->hash(4)]);
 
         $this->assertSame([$this->hash(1), $this->hash(4)], $plan['describe']);
         $this->assertSame([], $plan['withdraw']);
@@ -260,7 +260,7 @@ class DescriptionPayloadTest extends TestCase
     {
         $sent = ['hashes' => [$this->hash(1), $this->hash(2)], 'visible' => true];
 
-        $plan = DescriptionPayload::plan($sent, false, true, [$this->hash(1), $this->hash(9)], [$this->hash(1), $this->hash(9)]);
+        $plan = DescriptionPayload::plan($sent, false, [$this->hash(1), $this->hash(9)], [$this->hash(1), $this->hash(9)]);
 
         $this->assertSame([], $plan['describe']);
         $this->assertSame([$this->hash(1)], $plan['withdraw']);
@@ -271,25 +271,21 @@ class DescriptionPayloadTest extends TestCase
     #[Test]
     public function an_already_withdrawn_topic_is_not_withdrawn_again(): void
     {
-        $plan = DescriptionPayload::plan(['hashes' => [$this->hash(1)], 'visible' => false], false, false, [$this->hash(1)], [$this->hash(1)]);
+        $plan = DescriptionPayload::plan(['hashes' => [$this->hash(1)], 'visible' => false], false, [$this->hash(1)], [$this->hash(1)]);
 
         $this->assertSame(['describe' => [], 'withdraw' => [], 'gone' => [], 'keep' => [$this->hash(1)]], $plan);
     }
 
     #[Test]
-    public function an_unknown_hidden_topic_is_withdrawn_unless_it_is_private(): void
+    public function a_hidden_topic_never_sent_stays_unknown_to_the_tracker(): void
     {
-        $public = DescriptionPayload::plan(null, false, false, [$this->hash(1)], [$this->hash(1)]);
-        $private = DescriptionPayload::plan(null, false, true, [$this->hash(1)], [$this->hash(1)]);
-
-        $this->assertSame([$this->hash(1)], $public['withdraw']);
-        $this->assertSame(['describe' => [], 'withdraw' => [], 'gone' => [], 'keep' => []], $private);
+        $this->assertSame(['describe' => [], 'withdraw' => [], 'gone' => [], 'keep' => []], DescriptionPayload::plan(null, false, [$this->hash(1)], [$this->hash(1)]));
     }
 
     #[Test]
     public function a_deleted_topic_releases_everything_it_sent(): void
     {
-        $plan = DescriptionPayload::plan(['hashes' => [$this->hash(1), $this->hash(2)], 'visible' => false], false, false, [], []);
+        $plan = DescriptionPayload::plan(['hashes' => [$this->hash(1), $this->hash(2)], 'visible' => false], false, [], []);
 
         $this->assertSame([$this->hash(1), $this->hash(2)], $plan['gone']);
         $this->assertSame([], $plan['keep']);

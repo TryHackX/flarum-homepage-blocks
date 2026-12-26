@@ -2,9 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * `filter[seasonsRange]=3..` — number of seasons (index).
- */
 class SeasonsRangeFilter extends AbstractMetaRangeFilter
 {
     public function getFilterKey(): string

@@ -9,27 +9,28 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use TryHackX\HomepageBlocks\Cache\Store;
 use TryHackX\HomepageBlocks\Http\TrackerWhitelistClient;
-use TryHackX\HomepageBlocks\Service\WhitelistScanner;
+use TryHackX\HomepageBlocks\Service\DescribeSender;
+use TryHackX\HomepageBlocks\Service\ForumScan;
+use TryHackX\HomepageBlocks\Service\ScanProgress;
+use TryHackX\HomepageBlocks\Service\SentTopics;
+use TryHackX\HomepageBlocks\Service\TopicSync;
+use TryHackX\HomepageBlocks\Service\TrackerSync;
+use TryHackX\HomepageBlocks\Service\VisiblePosts;
 
-/**
- * POST /api/tryhackx/homepage/whitelist/scan — admin-only, ONE batch per call (see WhitelistScanner).
- * Body: {cursor: int, batch?: int, dry_run?: bool}
- * 200 {ok, next_cursor, done, processed, hashes_found, skipped_no_tracker, sent, added, exists, banned,
- *      invalid, error, elapsed_ms, total_posts (cursor==0 only), max_post_id, last_error}
- *      (skipped_no_tracker: hashes dropped by "Only sync magnets that point at our tracker")
- * 409 {error:'already_running'}       — another scan batch is executing right now
- * 503 {error:'cooldown', retry_after} — the client is backing off after a tracker failure
- * 422 {error:'not_configured'}
- */
 class WhitelistScanController implements RequestHandlerInterface
 {
-    private const RUNNING_KEY = 'whitelist:scan_running';
+    public const BUSY_SEC = 5;
 
     public function __construct(
-        protected WhitelistScanner $scanner,
+        protected ForumScan $scan,
+        protected VisiblePosts $posts,
+        protected TopicSync $topics,
         protected TrackerWhitelistClient $client,
         protected Store $store,
-    ) {}
+        protected SentTopics $sent,
+        protected ScanProgress $progress,
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -39,38 +40,40 @@ class WhitelistScanController implements RequestHandlerInterface
         }
         $body = (array) ($request->getParsedBody() ?? []);
         $cursor = max(0, (int) ($body['cursor'] ?? 0));
-        $describeAll = ($body['mode'] ?? null) === 'describe';
-        $batch = isset($body['batch']) ? (int) $body['batch'] : ($describeAll ? WhitelistScanner::DESCRIBE_BATCH_POSTS : WhitelistScanner::BATCH_POSTS);
-        $dryRun = !$describeAll && !empty($body['dry_run']);
-        if ($describeAll && !$this->client->describeEnabled()) {
+        $mode = in_array($body['mode'] ?? null, ['describe', 'withdraw', 'check'], true) ? $body['mode'] : 'magnets';
+        $onlyDeclined = ($body['only'] ?? null) === 'declined';
+        if ($mode === 'describe' && !$this->client->describeEnabled()) {
             return new JsonResponse(['error' => 'describe_disabled'], 422);
         }
-
-        if ($this->client->inCooldown() && !$dryRun) {
-            $cooldown = $this->client->cooldown() ?? ['retry_after' => 60, 'reason' => ''];
+        if ($mode === 'withdraw' && $this->client->describeEnabled()) {
+            return new JsonResponse(['error' => 'describe_enabled'], 422);
+        }
+        if (in_array($mode, ['withdraw', 'check'], true) && !$this->client->inCooldown()) $this->topics->refreshLimits();
+        if ($cooldown = $this->client->cooldown()) {
             return new JsonResponse(['error' => 'cooldown', 'retry_after' => $cooldown['retry_after'], 'reason' => $cooldown['reason'], 'last_error' => $this->client->lastError()], 503);
         }
-        // Best-effort single-flight: a marker (60 s) so a second admin tab cannot start an overlapping
-        // batch, plus the Store lock for the duration of this batch.
-        $marker = $this->store->read(self::RUNNING_KEY);
-        if ($marker && !empty($marker['value']['until']) && (int) $marker['value']['until'] > time()) {
-            return new JsonResponse(['error' => 'already_running'], 409);
+        if ($mode === 'withdraw' && $this->client->describeLimits()['withdraw'] !== true) {
+            return new JsonResponse(['error' => 'withdraw_unsupported'], 422);
         }
-        $this->store->write(self::RUNNING_KEY, ['until' => time() + 40], 60);
-        try {
-            $restore = $describeAll && !empty($body['restore']);
-            $result = $this->store->withLock('whitelist:scan', fn () => $describeAll ? $this->scanner->describeBatch($cursor, $batch, $restore) : $this->scanner->scanBatch($cursor, $batch, $dryRun), false, null);
-            if ($result === null) {
-                return new JsonResponse(['error' => 'already_running'], 409);
-            }
-            if ($cursor === 0) {
-                $result['total_posts'] = $describeAll ? $this->scanner->countFirstPosts() : $this->scanner->countPosts();
-            }
-            $result['max_post_id'] = $describeAll ? $this->scanner->maxFirstPostId() : $this->scanner->maxPostId();
-            $result['last_error'] = $this->client->lastError();
-            return new JsonResponse($result, 200);
-        } finally {
-            $this->store->write(self::RUNNING_KEY, ['until' => 0], 5);
+        $total = $cursor > 0 ? [] : ['total_posts' => match ($mode) {
+            'describe' => $this->posts->count(true, $onlyDeclined),
+            'withdraw' => $this->sent->total(true),
+            'check' => $this->sent->total(false),
+            default => $this->posts->count(),
+        }];
+        $result = $total + ($this->store->withLock(TrackerSync::LOCK, fn () => match ($mode) {
+            'describe' => $this->scan->descriptions($cursor, !empty($body['restore']), $onlyDeclined),
+            'withdraw' => $this->scan->withdraw($cursor),
+            'check' => $this->scan->check($cursor),
+            default => $this->scan->magnets($cursor),
+        }, false, null, (int) DescribeSender::BUDGET + 30) ?? ForumScan::batch($cursor, self::BUSY_SEC));
+        $result['last_error'] = $this->client->lastError();
+
+        if ($result['ok'] && in_array($mode, ['magnets', 'describe'], true)) {
+            $left = $cursor > 0 ? $this->progress->left() : null;
+            $this->progress->note($mode, (int) ($result['total_posts'] ?? $left['total'] ?? 0), (int) ($left['processed'] ?? 0) + $result['processed'], $result);
         }
+
+        return new JsonResponse($result);
     }
 }

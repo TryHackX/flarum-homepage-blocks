@@ -1,25 +1,3 @@
-// ========================================
-// TryHackX Homepage Blocks - Forum Styles
-// ========================================
-// Colours come in two layers of CSS custom properties:
-//
-//  1. Scheme (--hbs-*, on <html>): the forum's base colours for the active light
-//     or dark mode.
-//     - Theme mode "Auto" (default): Flarum 2's own theme variables, switched by
-//       the `data-theme="light|dark|light-hc|dark-hc"` attribute Flarum keeps on
-//       <html> — live, with the header theme switcher / user preference / OS.
-//     - "Light" / "Dark" (admin `theme_mode`): the JS puts HomepageBlocks--light
-//       or --dark on <html>, which pins the forum's light or dark palette (core's
-//       LESS variables, so still the forum's own colours).
-//  2. Style (--hb-*, on each .HomepageSection): what the rules below use.
-//     "Fitted" (default) blends into the forum; "Original" (admin `style`,
-//     .HomepageSection--original) is this extension's own card design — built
-//     from the same scheme tokens, so it follows light / dark too.
-
-@hb-shadow-soft: 0 1px 2px;
-
-// Text colour on the primary colour (YIQ, like core's root.less). Pre-computed:
-// core notes if() must not get nested parentheses.
 @hb-primary-yiq: red(@primary-color) * 299 + green(@primary-color) * 587 + blue(@primary-color) * 114;
 
 .hb-fixed-scheme(@body, @control, @heading, @text, @muted, @muted-more, @shadow) {
@@ -29,1113 +7,1136 @@
     --hbs-heading: @heading;
     --hbs-text: @text;
     --hbs-muted: @muted;
-    --hbs-muted-more: @muted-more;
     --hbs-shadow: @shadow;
     --hbs-primary: @primary-color;
     --hbs-button-color: if(@hb-primary-yiq >= 128000, @text-on-light, @text-on-dark);
 }
 
-// ── Scheme: auto, light (also the fallback until Flarum sets data-theme) ──
+
 :root,
 [data-theme^=light] {
-    --hbs-body: var(--body-bg, #fff);
-    --hbs-input: var(--body-bg, #fff);
-    --hbs-control: var(--control-bg, #e7edf3);
-    --hbs-control-hover: var(--control-bg-shaded, #dbe3ec);
-    --hbs-edge: var(--control-bg-shaded, #dbe3ec);
-    --hbs-mix: var(--control-body-bg-mix, #f3f6f9);
-    --hbs-heading: var(--heading-color, #111);
-    --hbs-text: var(--text-color, #111);
-    --hbs-muted: var(--muted-color, #667c99);
-    --hbs-muted-more: var(--muted-more-color, #aaa);
-    --hbs-shadow: var(--shadow-color, rgba(0, 0, 0, 0.35));
-    --hbs-primary: var(--primary-color, #536f90);
-    --hbs-button-color: var(--button-primary-color, #fff);
-    --hbs-toggle: #3b82f6;
-    --hbs-url: #2563eb;
-    --hbs-clear: #e74c3c;
-    --hbs-clear-hover: #c0392b;
-    --hbs-clear-rgb: 231, 76, 60;
+  --hbs-body: var(--body-bg, #fff);
+  --hbs-input: var(--body-bg, #fff);
+  --hbs-control: var(--control-bg, #e7edf3);
+  --hbs-control-hover: var(--control-bg-shaded, #dbe3ec);
+  --hbs-edge: var(--control-bg-shaded, #dbe3ec);
+  --hbs-mix: var(--control-body-bg-mix, #f3f6f9);
+  --hbs-heading: var(--heading-color, #111);
+  --hbs-text: var(--text-color, #111);
+  --hbs-muted: var(--muted-color, #667c99);
+  --hbs-shadow: var(--shadow-color, rgba(0, 0, 0, 0.35));
+  --hbs-primary: var(--primary-color, #536f90);
+  --hbs-button-color: var(--button-primary-color, #fff);
+  .hb-light-accents();
 }
 
-// ── Scheme: auto, dark ──
 [data-theme^=dark] {
-    --hbs-body: var(--body-bg);
-    --hbs-input: var(--body-bg-shaded);
-    --hbs-control: var(--control-bg);
-    --hbs-control-hover: var(--control-bg-light);
-    --hbs-edge: var(--control-bg-light);
-    --hbs-mix: var(--control-body-bg-mix);
-    --hbs-heading: var(--heading-color);
-    --hbs-text: var(--text-color);
-    --hbs-muted: var(--muted-color);
-    --hbs-muted-more: var(--muted-more-color);
-    --hbs-shadow: var(--shadow-color);
-    --hbs-primary: var(--primary-color);
-    --hbs-button-color: var(--button-primary-color, #fff);
-    --hbs-toggle: #4a9eff;
-    --hbs-url: #7eb8da;
-    --hbs-clear: #ff6b6b;
-    --hbs-clear-hover: #ff4949;
-    --hbs-clear-rgb: 255, 107, 107;
+  --hbs-body: var(--body-bg);
+  --hbs-input: var(--body-bg-shaded);
+  --hbs-control: var(--control-bg);
+  --hbs-control-hover: var(--control-bg-light);
+  --hbs-edge: var(--control-bg-light);
+  --hbs-mix: var(--control-body-bg-mix);
+  --hbs-heading: var(--heading-color);
+  --hbs-text: var(--text-color);
+  --hbs-muted: var(--muted-color);
+  --hbs-shadow: var(--shadow-color);
+  --hbs-primary: var(--primary-color);
+  --hbs-button-color: var(--button-primary-color, #fff);
+  .hb-dark-accents();
 }
 
-// ── Scheme: forced "Light" (admin) — the forum's light palette ──
+.hb-light-accents() {
+  --hbs-toggle: #2563eb;
+  --hbs-url: #1d4ed8;
+  --hbs-red: #c0392b;
+  --hbs-red-soft: rgba(192, 57, 43, 0.12);
+  --hbs-good: #1f7a3d;
+  --hbs-wait: #8a5a00;
+}
+
+.hb-dark-accents() {
+  --hbs-toggle: #6aaeff;
+  --hbs-url: #8cc4e6;
+  --hbs-red: #ff8a7a;
+  --hbs-red-soft: rgba(255, 138, 122, 0.16);
+  --hbs-good: #6fcf8e;
+  --hbs-wait: #f0b955;
+}
+
 html.HomepageBlocks--light {
-    .hb-fixed-scheme(@body-bg-light, @control-bg-light, @heading-color-light, @text-color-light,
-        @muted-color-light, @muted-more-color-light, @shadow-color-light);
-    --hbs-input: @body-bg-light;
-    --hbs-control-hover: darken(@control-bg-light, 4%);
-    --hbs-edge: darken(@control-bg-light, 4%);
-    --hbs-toggle: #3b82f6;
-    --hbs-url: #2563eb;
-    --hbs-clear: #e74c3c;
-    --hbs-clear-hover: #c0392b;
-    --hbs-clear-rgb: 231, 76, 60;
+  .hb-fixed-scheme(@body-bg-light, @control-bg-light, @heading-color-light, @text-color-light, @muted-color-light, @muted-more-color-light, @shadow-color-light);
+  --hbs-input: @body-bg-light;
+  --hbs-control-hover: darken(@control-bg-light, 4%);
+  --hbs-edge: darken(@control-bg-light, 4%);
+  .hb-light-accents();
 }
 
-// ── Scheme: forced "Dark" (admin) — the forum's dark palette ──
 html.HomepageBlocks--dark {
-    .hb-fixed-scheme(@body-bg-dark, @control-bg-dark, @heading-color-dark, @text-color-dark,
-        @muted-color-dark, @muted-more-color-dark, @shadow-color-dark);
-    --hbs-input: darken(@body-bg-dark, 3%);
-    --hbs-control-hover: lighten(@control-bg-dark, 3%);
-    --hbs-edge: lighten(@control-bg-dark, 3%);
-    --hbs-toggle: #4a9eff;
-    --hbs-url: #7eb8da;
-    --hbs-clear: #ff6b6b;
-    --hbs-clear-hover: #ff4949;
-    --hbs-clear-rgb: 255, 107, 107;
+  .hb-fixed-scheme(@body-bg-dark, @control-bg-dark, @heading-color-dark, @text-color-dark, @muted-color-dark, @muted-more-color-dark, @shadow-color-dark);
+  --hbs-input: darken(@body-bg-dark, 3%);
+  --hbs-control-hover: lighten(@control-bg-dark, 3%);
+  --hbs-edge: lighten(@control-bg-dark, 3%);
+  .hb-dark-accents();
 }
 
-// ── Style tokens: "Fitted" (default) — blends into the forum ──
-.HomepageSection {
-    --hb-accent: #e74c3c;
-    --hb-accent-hover: #c0392b;
-    --hb-accent-shadow: rgba(231, 76, 60, 0.2);
-    --hb-header-bg: var(--hbs-control);
-    --hb-header-hover: var(--hbs-control-hover);
-    --hb-border: var(--hbs-edge);
-    --hb-divider: var(--hbs-edge);
-    --hb-section-bg: var(--hbs-mix);
-    --hb-filter-bg: var(--hbs-mix);
-    --hb-input-bg: var(--hbs-input);
-    --hb-input-border: var(--hbs-edge);
-    --hb-text: var(--hbs-heading);
-    --hb-text-muted: var(--hbs-muted);
-    --hb-stat-value: var(--hbs-heading);
-    --hb-btn-text: var(--hbs-heading);
-    --hb-placeholder: var(--hbs-muted-more);
-    --hb-toggle: var(--hbs-toggle);
-    --hb-url: var(--hbs-url);
-    --hb-clear: var(--hbs-clear);
-    --hb-clear-hover: var(--hbs-clear-hover);
-    --hb-clear-rgb: var(--hbs-clear-rgb);
+.HomepageSection,
+.HomepageFiltersModal {
+  --hb-fill: #c0392b;
+  --hb-on-fill: #fff;
+  --hb-active: var(--hbs-red);
+  --hb-ring: ~"color-mix(in srgb, var(--hbs-red) 35%, transparent)";
+  --hb-header: var(--hbs-control);
+  --hb-header-hover: var(--hbs-control-hover);
+  --hb-line: var(--hbs-edge);
+  --hb-panel: var(--hbs-mix);
+  --hb-field: var(--hbs-input);
+  --hb-field-line: var(--hbs-edge);
+  --hb-toggle: var(--hbs-toggle);
+  --hb-radius: 4px;
 }
 
-// ========================================
-// Collapsible Section
-// ========================================
+.hb-focus() {
+  &:focus-visible {
+    outline: 2px solid var(--hb-active);
+    outline-offset: 1px;
+  }
+}
+
+.hb-plain-button() {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
 
 .HomepageSection {
-    margin-bottom: 2px;
-    border-radius: 4px;
-    overflow: hidden;
+  margin: 5px 0;
+  border-radius: var(--hb-radius);
 
-    &-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 10px 15px;
-        background: var(--hb-header-bg);
-        cursor: pointer;
-        user-select: none;
-        border-bottom: 1px solid var(--hb-border);
-        transition: background 0.2s ease;
+  &-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--hb-line);
+    border-radius: var(--hb-radius) var(--hb-radius) 0 0;
+    background: var(--hb-header);
+    transition: background-color 0.2s ease;
 
-        &:hover {
-            background: var(--hb-header-hover);
+    &:hover {
+      background: var(--hb-header-hover);
+    }
+  }
+
+  &-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--hbs-heading);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+
+    button {
+      .hb-plain-button();
+      text-align: left;
+      letter-spacing: inherit;
+      text-transform: inherit;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: var(--hb-radius);
+      }
+
+      &:focus-visible {
+        outline: none;
+
+        &::after {
+          outline: 2px solid var(--hb-active);
+          outline-offset: -2px;
         }
+      }
     }
+  }
 
-    &-title {
-        font-size: 12px;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: var(--hb-text);
-        letter-spacing: 0.5px;
-    }
+  &-badge {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--hb-fill);
+    color: var(--hb-on-fill);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+  }
 
-    &-toggle {
-        color: var(--hb-toggle);
-        font-size: 12px;
-        transition: transform 0.2s ease;
-    }
+  &-toggle {
+    color: var(--hb-toggle);
+    font-size: 12px;
+    transition: transform 0.2s ease;
+  }
 
-    &-body {
-        background: var(--hb-section-bg);
-        border: 1px solid var(--hb-border);
-        border-top: none;
-        padding: 20px;
-    }
+  &--collapsed &-toggle {
+    transform: rotate(180deg);
+  }
 
-    &--collapsed .HomepageSection-toggle {
-        transform: rotate(180deg);
-    }
+  &--collapsed &-header {
+    border-radius: var(--hb-radius);
+  }
 
-    &--listHeader {
-        margin-top: 5px;
-        margin-bottom: 5px;
-    }
+  &-body {
+    border: 1px solid var(--hb-line);
+    border-top: 0;
+    border-radius: 0 0 var(--hb-radius) var(--hb-radius);
+    background: var(--hb-panel);
+  }
+
+  &--stats &-body {
+    padding: 20px;
+  }
+
+  &-divider {
+    height: 1px;
+    margin: 18px 0;
+    background: linear-gradient(to right, transparent, var(--hb-line), transparent);
+  }
 }
 
-// ========================================
-// Homepage Main Block
-// ========================================
+.HomepageChips {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 15px;
+  border: 1px solid var(--hb-line);
+  border-top: 0;
+  background: var(--hb-panel);
+  color: var(--hbs-muted);
+  font-size: 12px;
 
-.HomepageMainBlock {
-    &-divider {
-        height: 1px;
-        background: linear-gradient(to right, transparent, var(--hb-divider), transparent);
-        margin: 18px 0;
+  &-list {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &-chip {
+    .hb-plain-button();
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 280px;
+    padding: 4px 10px;
+    border: 1px solid var(--hb-field-line);
+    border-radius: 999px;
+    background: var(--hb-field);
+    color: var(--hbs-text);
+    line-height: 1.4;
+    transition: border-color 0.2s ease;
+    .hb-focus();
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    // Hide orphan dividers (when a component returns null despite passing config check)
-    &-divider:first-child,
-    &-divider:last-child,
-    &-divider + &-divider {
-        display: none;
+    .icon {
+      color: var(--hbs-red);
+      font-size: 11px;
     }
+
+    &:hover {
+      border-color: var(--hbs-red);
+    }
+  }
+
+  &-total {
+    white-space: nowrap;
+  }
+
+  &-clear {
+    .hb-plain-button();
+    color: var(--hbs-red);
+    font-weight: 600;
+    white-space: nowrap;
+    .hb-focus();
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
-// ========================================
-// Tracker Info
-// ========================================
+.HomepageFilters {
+  padding: 12px 15px;
+
+  &-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+
+    & + & {
+      margin-top: 10px;
+    }
+  }
+
+  &-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  &-tools {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+  }
+
+  &-tool.Button {
+    padding: 4px 0;
+    color: var(--hbs-muted);
+    font-size: 12px;
+    font-weight: 600;
+
+    &:hover {
+      color: var(--hbs-heading);
+    }
+  }
+
+  &-type {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--hb-field-line);
+    border-radius: 999px;
+    background: var(--hb-field);
+
+    button {
+      .hb-plain-button();
+      min-height: 26px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      color: var(--hbs-text);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      transition: background-color 0.2s ease;
+      .hb-focus();
+
+      &:hover:not(.is-active) {
+        background: var(--hbs-control);
+      }
+
+      &.is-active {
+        background: var(--hb-fill);
+        color: var(--hb-on-fill);
+      }
+    }
+  }
+
+  &-more {
+    .hb-plain-button();
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 5px 14px;
+    border: 1px solid var(--hb-field-line);
+    border-radius: 999px;
+    background: var(--hb-field);
+    color: var(--hbs-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: border-color 0.2s ease;
+    .hb-focus();
+
+    &:hover,
+    &.has-active {
+      border-color: var(--hb-active);
+    }
+
+    &.is-open .HomepageFilters-chevron {
+      transform: rotate(180deg);
+    }
+  }
+
+  &-chevron {
+    font-size: 10px;
+    transition: transform 0.25s ease;
+  }
+
+  &-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 0.3s ease,
+      opacity 0.2s ease;
+
+    &.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+  }
+
+  &-panelInner {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &-group {
+    margin-top: 14px;
+    padding: 0 2px 2px;
+
+    h3 {
+      margin: 0 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--hb-line);
+      color: var(--hbs-heading);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  }
+
+  &-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px 14px;
+  }
+
+  &.is-updating .HomepageField--counted .Select-input,
+  &.is-updating &-type {
+    opacity: 0.7;
+  }
+
+  &--phone {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    > .Button {
+      flex: none;
+      min-height: 38px;
+      margin-top: 21px;
+    }
+  }
+}
+
+.HomepageField {
+  flex: 1 1 140px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  &--wide {
+    flex-grow: 1.6;
+  }
+
+  &--sort {
+    flex: 2 1 200px;
+  }
+
+  label,
+  legend {
+    display: block;
+    float: none;
+    width: auto;
+    margin: 0 0 4px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    color: var(--hbs-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 17px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &.is-active label,
+  &.is-active legend {
+    color: var(--hb-active);
+  }
+
+  &-control {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .Select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .FormControl {
+      width: 100%;
+      min-width: 0;
+      height: 34px;
+      padding: 6px 10px;
+      border: 1px solid var(--hb-field-line);
+      border-radius: var(--hb-radius);
+      background-color: var(--hb-field);
+      color: var(--hbs-heading);
+      font-size: 13px;
+      transition: border-color 0.2s ease;
+
+      &::placeholder {
+        color: var(--hbs-muted);
+        opacity: 1;
+      }
+
+      &:hover:not(:disabled) {
+        border-color: var(--hbs-muted);
+      }
+
+      &:focus {
+        border-color: var(--hb-active);
+        outline: none;
+        box-shadow: 0 0 0 2px var(--hb-ring);
+      }
+
+      &:disabled {
+        opacity: 0.65;
+      }
+    }
+
+    .Select-input {
+      padding: 0 28px 0 10px;
+      line-height: 1.4;
+      text-overflow: ellipsis;
+    }
+
+    .Select-caret {
+      color: var(--hbs-muted);
+    }
+  }
+
+  &-control--text .FormControl {
+    padding-right: 32px;
+  }
+
+  &.is-invalid .FormControl {
+    border-color: var(--hbs-red);
+  }
+
+  &-dash {
+    color: var(--hbs-muted);
+  }
+
+  &-control &-unit {
+    flex: none;
+    width: 74px;
+  }
+
+  &-note {
+    margin-top: 4px;
+    color: var(--hbs-red);
+    font-size: 12px;
+    line-height: 1.35;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  &-clear {
+    .hb-plain-button();
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    color: var(--hbs-red);
+    font-size: 12px;
+    transform: translateY(-50%);
+    transition: background-color 0.15s ease;
+    .hb-focus();
+
+    &:hover {
+      background: var(--hbs-red-soft);
+    }
+  }
+
+  &-turn {
+    .hb-plain-button();
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--hb-field-line);
+    border-radius: var(--hb-radius);
+    background: var(--hb-field);
+    color: var(--hbs-text);
+    transition: border-color 0.2s ease;
+    .hb-focus();
+
+    &:hover:not(:disabled) {
+      border-color: var(--hbs-muted);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
+
+.HomepageViews {
+  &-view {
+    display: flex;
+  }
+
+  &-open,
+  &-delete {
+    display: flex;
+    align-items: center;
+    padding: 8px 15px;
+    border: 0;
+    background: none;
+    color: var(--text-color);
+    font-size: 13px;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--control-bg);
+    }
+
+    .icon {
+      margin: 0;
+    }
+  }
+
+  &-open {
+    flex: 1;
+    gap: 9px;
+    max-width: 260px;
+    overflow: hidden;
+    text-align: start;
+    white-space: nowrap;
+
+    .Button-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  &-delete {
+    color: var(--muted-color);
+  }
+
+  &-note {
+    max-width: 260px;
+    padding: 4px 15px 8px;
+    color: var(--muted-color);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+}
+
+.HomepageFiltersModal {
+  .Modal-content {
+    overflow: clip;
+  }
+
+  .Modal-body {
+    padding: 20px;
+  }
+
+  .HomepageFilters {
+    padding: 0;
+  }
+
+  &-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    gap: 10px;
+    margin: 20px -20px -20px;
+    padding: 12px 20px ~"calc(12px + env(safe-area-inset-bottom))";
+    border-top: 1px solid var(--hb-line);
+    background: var(--hbs-body);
+
+    .Button {
+      flex: 1;
+      min-height: 42px;
+    }
+  }
+}
+
+.HomepageTopicDataModal {
+  &-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px 16px;
+
+    .Form-group {
+      margin: 0;
+    }
+
+    .Select,
+    .Select-input {
+      display: block;
+      width: 100%;
+    }
+  }
+}
 
 .TrackerInfo {
-    text-align: center;
+  text-align: center;
 
-    &-message {
-        font-size: 14px;
-        color: var(--hb-text);
+  &-message {
+    display: block;
+    color: var(--hbs-heading);
+    font-size: 14px;
+  }
+
+  &-subMessage {
+    margin-bottom: 8px;
+    color: var(--hbs-text);
+    font-size: 12px;
+  }
+
+  &-urls {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+
+  &-url {
+    padding: 2px 0;
+    color: var(--hbs-url);
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  &-copyBtn.Button {
+    padding: 8px 30px;
+    border: 1px solid var(--hb-line);
+    border-radius: var(--hb-radius);
+    background: var(--hb-header);
+    color: var(--hbs-heading);
+
+    &:hover {
+      border-color: var(--hb-active);
     }
-
-    &-subMessage {
-        font-size: 11px;
-        color: var(--hb-text-muted);
-        margin-bottom: 8px;
-    }
-
-    &-urls {
-        margin-bottom: 12px;
-    }
-
-    &-url {
-        font-family: 'Consolas', 'Monaco', monospace;
-        font-size: 12px;
-        color: var(--hb-url);
-        padding: 2px 0;
-    }
-
-    &-copyBtn {
-        background: var(--hb-header-bg) !important;
-        color: var(--hb-btn-text) !important;
-        border: 1px solid var(--hb-border) !important;
-        padding: 8px 30px !important;
-        border-radius: 4px !important;
-        font-size: 13px;
-        transition: all 0.2s ease;
-
-        &:hover {
-            border-color: var(--hb-accent) !important;
-        }
-    }
+  }
 }
-
-// ========================================
-// Tracker Stats
-// ========================================
 
 .TrackerStats {
-    text-align: center;
+  text-align: center;
 
-    &-title {
-        font-size: 14px;
-        color: var(--hb-text);
+  &-title {
+    display: block;
+    color: var(--hbs-heading);
+    font-size: 14px;
+  }
+
+  &-sectionLabel {
+    margin: 8px 0 4px;
+    color: var(--hbs-text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &-loading,
+  &-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 0;
+    color: var(--hbs-muted);
+    font-size: 13px;
+  }
+
+  &-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 24px;
+    padding: 10px 0;
+  }
+
+  &-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 84px;
+
+    .icon {
+      margin-bottom: 4px;
+      color: var(--hbs-red);
+      font-size: 18px;
     }
+  }
 
-    &-loading {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        color: var(--hb-text-muted);
-        font-size: 13px;
-        padding: 10px 0;
+  &-value {
+    color: var(--hbs-heading);
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
 
-        .LoadingIndicator {
-            margin: 0;
-        }
-    }
+  &-label {
+    color: var(--hbs-text);
+    font-size: 12px;
+  }
 
-    &-error {
-        color: var(--hb-accent);
-        font-size: 13px;
-        padding: 10px 0;
-    }
-
-    &-grid {
-        display: flex;
-        justify-content: center;
-        gap: 24px;
-        flex-wrap: wrap;
-        padding: 10px 0;
-    }
-
-    &-item {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        min-width: 84px;
-        // Zmieść dłuższe wartości (np. Uptime „365d 23h") bez rozpychania sąsiadów —
-        // element rośnie do treści, a cała siatka zawija się (flex-wrap) zamiast się
-        // wykrzaczać.
-        flex: 0 1 auto;
-
-        i {
-            font-size: 18px;
-            color: var(--hb-accent);
-            margin-bottom: 4px;
-        }
-    }
-
-    &-value {
-        font-size: 18px;
-        font-weight: 700;
-        color: var(--hb-stat-value);
-        // Wartość ma zostać w jednej linii (Uptime bywa szeroki) — zamiast łamać
-        // liczbę w połowie, to CAŁY kafelek zawinie się do kolejnego wiersza.
-        white-space: nowrap;
-    }
-
-    &-label {
-        font-size: 11px;
-        color: var(--hb-text-muted);
-        text-transform: uppercase;
-    }
-
-    &-sectionLabel {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--hb-text-muted);
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        margin: 8px 0 4px;
-    }
-
-    &-divider {
-        height: 1px;
-        background: linear-gradient(to right, transparent, var(--hb-divider), transparent);
-        margin: 10px 40px;
-    }
+  &-divider {
+    height: 1px;
+    margin: 10px 40px;
+    background: linear-gradient(to right, transparent, var(--hb-line), transparent);
+  }
 }
 
-// ========================================
-// Advanced Filters
-// ========================================
+.HomepagePostTracker,
+.HomepageTopicData,
+.HomepageDuplicates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--muted-color);
+  font-size: 12px;
+  line-height: 1.5;
 
-.AdvancedFilters {
-    background: var(--hb-filter-bg);
-    border: 1px solid var(--hb-border);
-    border-top: none;
-    padding: 12px 15px;
-
-    &-row {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-        align-items: flex-end;
-
-        & + & {
-            margin-top: 10px;
-        }
-    }
-
-    &-field {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        flex: 1;
-        min-width: 150px;
-
-        label {
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--hb-text-muted);
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-
-        .FormControl,
-        select {
-            background: var(--hb-input-bg);
-            border: 1px solid var(--hb-input-border);
-            color: var(--hb-text);
-            padding: 6px 10px;
-            font-size: 12px;
-            border-radius: 3px;
-            height: auto;
-            min-height: 32px;
-            transition: border-color 0.2s ease;
-
-            &:focus {
-                border-color: var(--hb-accent);
-                outline: none;
-                box-shadow: 0 0 0 2px var(--hb-accent-shadow);
-            }
-
-            &::placeholder {
-                color: var(--hb-placeholder);
-            }
-        }
-
-        .Select {
-            .Select-input {
-                background: var(--hb-input-bg);
-                border: 1px solid var(--hb-input-border);
-                color: var(--hb-text);
-                font-size: 12px;
-                border-radius: 3px;
-                min-height: 32px;
-            }
-        }
-
-        &--right {
-            margin-left: auto;
-            flex: none;
-            min-width: 120px;
-        }
-
-        // Category / Resolution while their live counts are being refreshed.
-        &--updating select {
-            opacity: 0.7;
-        }
-
-        select {
-            transition: border-color 0.2s ease, opacity 0.15s ease;
-        }
-    }
-
-    // Input wrapper for clear-X icon button
-    &-inputWrap {
-        position: relative;
-        width: 100%;
-
-        .AdvancedFilters-input {
-            width: 100%;
-            padding-right: 30px;
-
-            &.has-value {
-                padding-right: 32px;
-            }
-        }
-    }
-
-    // Red X glow clear button inside the text field
-    &-clear {
-        position: absolute;
-        top: 50%;
-        right: 6px;
-        transform: translateY(-50%);
-        width: 22px;
-        height: 22px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        border: none;
-        background: transparent;
-        color: var(--hb-clear);
-        cursor: pointer;
-        border-radius: 50%;
-        font-size: 11px;
-        line-height: 1;
-        text-shadow: 0 0 4px ~"rgba(var(--hb-clear-rgb), 0.35)";
-        transition: color 0.15s ease, text-shadow 0.15s ease,
-                    background 0.15s ease, transform 0.05s ease;
-
-        i {
-            pointer-events: none;
-        }
-
-        &:hover {
-            color: var(--hb-clear-hover);
-            text-shadow:
-                0 0 6px ~"rgba(var(--hb-clear-rgb), 0.85)",
-                0 0 12px ~"rgba(var(--hb-clear-rgb), 0.55)",
-                0 0 20px ~"rgba(var(--hb-clear-rgb), 0.35)";
-            background: ~"rgba(var(--hb-clear-rgb), 0.12)";
-        }
-
-        &:active {
-            transform: translateY(-50%) scale(0.9);
-            background: ~"rgba(var(--hb-clear-rgb), 0.20)";
-            text-shadow:
-                0 0 8px ~"rgba(var(--hb-clear-rgb), 1)",
-                0 0 16px ~"rgba(var(--hb-clear-rgb), 0.75)",
-                0 0 26px ~"rgba(var(--hb-clear-rgb), 0.45)";
-        }
-
-        &:focus {
-            outline: none;
-        }
-    }
-
-    // ── "More filters": toggle at the bottom right + collapsible panel ──
-    &-footer {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        align-items: center;
-        gap: 8px;
-        margin-top: 10px;
-    }
-
-    // Type: All / Movies / Series — a segmented switch next to "More filters".
-    &-typeSwitch {
-        display: inline-flex;
-        padding: 2px;
-        border: 1px solid var(--hb-input-border);
-        border-radius: 999px;
-        background: var(--hb-input-bg);
-        transition: opacity 0.15s ease;
-
-        &.AdvancedFilters-field--updating {
-            opacity: 0.75;
-        }
-    }
-
-    &-typeOption {
-        min-height: 26px;
-        padding: 3px 12px;
-        border: 0;
-        border-radius: 999px;
-        background: transparent;
-        color: var(--hb-text-muted);
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1.2;
-        white-space: nowrap;
-        cursor: pointer;
-        transition: background-color 0.2s ease, color 0.2s ease;
-
-        &:hover {
-            color: var(--hb-text);
-        }
-
-        &.is-active {
-            background: var(--hb-accent);
-            color: #fff;
-        }
-
-        &:focus-visible {
-            outline: none;
-            box-shadow: 0 0 0 2px var(--hb-accent-shadow);
-        }
-    }
-
-    // Group heading inside the panel grid (spans the whole row).
-    &-group {
-        grid-column: ~"1 / -1"; // escaped: LESS would divide
-        margin: 4px 0 -2px;
-        padding-bottom: 3px;
-        border-bottom: 1px solid var(--hb-border);
-        color: var(--hb-text);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        opacity: 0.85;
-
-        &:first-child {
-            margin-top: 0;
-        }
-    }
-
-    &-moreToggle,
-    &-clearAll {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        min-height: 30px;
-        padding: 5px 12px;
-        border: 1px solid var(--hb-input-border);
-        border-radius: 999px;
-        background: var(--hb-input-bg);
-        color: var(--hb-text);
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1.2;
-        cursor: pointer;
-        transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-
-        &:hover {
-            border-color: var(--hb-accent);
-        }
-
-        &:focus-visible {
-            outline: none;
-            box-shadow: 0 0 0 2px var(--hb-accent-shadow);
-        }
-    }
-
-    &-clearAll {
-        border-color: transparent;
-        background: transparent;
-        color: var(--hb-text-muted);
-        font-weight: 500;
-
-        &:hover {
-            color: var(--hb-clear);
-            border-color: transparent;
-        }
-    }
-
-    &-moreToggle.has-active {
-        border-color: var(--hb-accent);
-    }
-
-    &-moreChevron {
-        font-size: 10px;
-        transition: transform 0.25s ease;
-    }
-
-    &-moreToggle.is-open &-moreChevron {
-        transform: rotate(180deg);
-    }
-
-    &-badge {
-        min-width: 18px;
-        height: 18px;
-        padding: 0 5px;
-        border-radius: 999px;
-        background: var(--hb-accent);
-        color: #fff;
-        font-size: 11px;
-        line-height: 18px;
-        text-align: center;
-    }
-
-    // Collapsed ↔ expanded with a height animation that needs no fixed max-height.
-    &-more {
-        display: grid;
-        grid-template-rows: 0fr;
-        opacity: 0;
-        transition: grid-template-rows 0.3s ease, opacity 0.2s ease;
-
-        &.is-open {
-            grid-template-rows: 1fr;
-            opacity: 1;
-        }
-    }
-
-    &-moreInner {
-        min-height: 0;
-        overflow: hidden;
-    }
-
-    &-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-        gap: 10px 14px;
-        padding: 12px 0 2px;
-        margin-top: 10px;
-        border-top: 1px dashed var(--hb-border);
-    }
-
-    &-range {
-        min-width: 0;
-        margin: 0;
-        padding: 0;
-        border: 0;
-
-        &.is-active .AdvancedFilters-rangeLabel {
-            color: var(--hb-accent);
-        }
-
-        .FormControl,
-        select {
-            background: var(--hb-input-bg);
-            border: 1px solid var(--hb-input-border);
-            color: var(--hb-text);
-            padding: 6px 9px;
-            font-size: 12px;
-            border-radius: 3px;
-            height: auto;
-            min-height: 32px;
-            width: 100%;
-            transition: border-color 0.2s ease;
-
-            &:focus {
-                border-color: var(--hb-accent);
-                outline: none;
-                box-shadow: 0 0 0 2px var(--hb-accent-shadow);
-            }
-
-            &::placeholder {
-                color: var(--hb-placeholder);
-            }
-        }
-
-        &.is-invalid .AdvancedFilters-rangeInput {
-            border-color: var(--hb-clear);
-            box-shadow: 0 0 0 2px ~"rgba(var(--hb-clear-rgb), 0.18)";
-        }
-    }
-
-    &-rangeLabel {
-        display: block;
-        float: none;
-        width: auto;
-        margin: 0 0 4px;
-        padding: 0;
-        border: 0;
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--hb-text-muted);
-        text-transform: uppercase;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        transition: color 0.2s ease;
-    }
-
-    &-rangeInputs {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-
-        .AdvancedFilters-rangeInput {
-            flex: 1 1 0;
-            min-width: 0;
-        }
-
-        .AdvancedFilters-unit {
-            flex: 0 0 auto;
-            width: auto;
-            min-width: 62px;
-        }
-    }
-
-    &-rangeSep {
-        flex: none;
-        color: var(--hb-text-muted);
-    }
-
-    &-rangeError {
-        margin-top: 3px;
-        font-size: 11px;
-        color: var(--hb-clear);
-    }
-
-    &-field--type {
-        min-width: 130px;
-    }
+  .Button--link {
+    padding: 0;
+    font-size: inherit;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .AdvancedFilters-more,
-    .AdvancedFilters-moreChevron,
-    .AdvancedFilters-moreToggle {
-        transition: none;
+.HomepagePostTracker {
+  &-name {
+    font-weight: 600;
+  }
+
+  &-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--hbs-red);
+
+    &.is-ok {
+      color: var(--hbs-good);
     }
+
+    &.is-pending {
+      color: var(--hbs-wait);
+    }
+
+    &.is-unknown {
+      color: inherit;
+    }
+  }
+
+  &-note {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
 }
 
-// ========================================
-// Style: "Original" — this extension's own card design
-// ========================================
-// Rounded cards with a soft shadow, a header tinted with the forum's primary
-// colour and an accent bar, round toggle, stat tiles with icon chips, pill-shaped
-// tracker URLs and inputs that light up in the primary colour on focus. Every
-// colour is mixed from the scheme tokens above (no fixed palette), so it fits any
-// Flarum 2 theme in light, dark and high-contrast mode.
+.HomepageTopicData {
+  gap: 4px 8px;
+
+  &-value {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--control-bg);
+    color: var(--control-color);
+
+    &.is-manual::after {
+      content: '✎';
+      margin-left: 5px;
+      opacity: 0.7;
+    }
+  }
+}
+
+.HomepageDuplicates {
+  color: var(--hbs-wait);
+
+  ul {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.ComposerBody-header > .item-homepageDuplicates {
+  display: block;
+  margin: 0;
+}
 
 .HomepageSection--original {
-    --hbo-tint: ~"color-mix(in srgb, var(--hbs-primary) 10%, var(--hbs-body))";
-    --hbo-tint-strong: ~"color-mix(in srgb, var(--hbs-primary) 20%, var(--hbs-body))";
-    --hbo-tint-soft: ~"color-mix(in srgb, var(--hbs-primary) 5%, var(--hbs-body))";
-    --hbo-edge: ~"color-mix(in srgb, var(--hbs-primary) 22%, var(--hbs-edge))";
-    --hbo-edge-soft: ~"color-mix(in srgb, var(--hbs-primary) 12%, var(--hbs-edge))";
-    --hbo-ring: ~"color-mix(in srgb, var(--hbs-primary) 28%, transparent)";
-    --hbo-chip: ~"color-mix(in srgb, var(--hb-accent) 14%, transparent)";
+  --hbo-tint: ~"color-mix(in srgb, var(--hbs-primary) 10%, var(--hbs-body))";
+  --hbo-tint-strong: ~"color-mix(in srgb, var(--hbs-primary) 20%, var(--hbs-body))";
+  --hbo-tint-soft: ~"color-mix(in srgb, var(--hbs-primary) 5%, var(--hbs-body))";
+  --hbo-edge: ~"color-mix(in srgb, var(--hbs-primary) 22%, var(--hbs-edge))";
+  --hbo-edge-soft: ~"color-mix(in srgb, var(--hbs-primary) 12%, var(--hbs-edge))";
+  --hb-fill: var(--hbs-primary);
+  --hb-on-fill: var(--hbs-button-color);
+  --hb-active: var(--hbs-primary);
+  --hb-ring: ~"color-mix(in srgb, var(--hbs-primary) 28%, transparent)";
+  --hb-line: var(--hbo-edge-soft);
+  --hb-panel: var(--hbs-body);
+  --hb-field: var(--hbs-control);
+  --hb-field-line: transparent;
+  --hb-toggle: var(--hbs-primary);
+  --hb-radius: 8px;
 
-    --hb-section-bg: var(--hbs-body);
-    --hb-filter-bg: var(--hbs-body);
-    --hb-input-bg: var(--hbs-control);
-    --hb-input-border: transparent;
-    --hb-border: var(--hbo-edge);
-    --hb-divider: var(--hbo-edge);
-    --hb-toggle: var(--hbs-primary);
-    --hb-accent-shadow: var(--hbo-ring);
-
-    margin-bottom: 12px;
+  &.HomepageSection {
+    margin: 8px 0 12px;
     border: 1px solid var(--hbo-edge);
     border-radius: 12px;
     background: var(--hbs-body);
-    box-shadow: @hb-shadow-soft ~"color-mix(in srgb, var(--hbs-shadow) 35%, transparent)",
-        0 12px 28px -18px var(--hbs-shadow);
+    box-shadow: 0 12px 28px -18px var(--hbs-shadow);
+  }
 
-    &.HomepageSection--listHeader {
-        margin-top: 8px;
-        margin-bottom: 12px;
+  .HomepageSection-header {
+    padding: 12px 16px 12px 20px;
+    border-radius: 11px 11px 0 0;
+    background: linear-gradient(120deg, var(--hbo-tint-strong), var(--hbo-tint) 55%, var(--hbo-tint-soft));
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      left: 0;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: var(--hbs-primary);
     }
 
-    .HomepageSection-header {
-        position: relative;
-        padding: 12px 16px 12px 20px;
-        background: linear-gradient(120deg, var(--hbo-tint-strong), var(--hbo-tint) 55%, var(--hbo-tint-soft));
-        border-bottom: 1px solid var(--hbo-edge-soft);
-        transition: background-color 0.2s ease, filter 0.2s ease;
-
-        // Accent bar in the forum's primary colour.
-        &::before {
-            content: '';
-            position: absolute;
-            top: 10px;
-            bottom: 10px;
-            left: 0;
-            width: 4px;
-            border-radius: 0 4px 4px 0;
-            background: var(--hbs-primary);
-        }
-
-        &:hover {
-            background: linear-gradient(120deg, var(--hbo-tint-strong), var(--hbo-tint-strong) 55%, var(--hbo-tint));
-        }
+    &:hover {
+      background: linear-gradient(120deg, var(--hbo-tint-strong), var(--hbo-tint-strong) 55%, var(--hbo-tint));
     }
+  }
 
-    &.HomepageSection--collapsed .HomepageSection-header {
-        border-bottom-color: transparent;
+  &.HomepageSection--collapsed .HomepageSection-header:not(:has(+ .HomepageChips)) {
+    border-bottom-color: transparent;
+    border-radius: 11px;
+  }
+
+  .HomepageSection-title {
+    letter-spacing: 0.08em;
+  }
+
+  .HomepageSection-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--hb-ring);
+    font-size: 11px;
+  }
+
+  .HomepageSection-body,
+  .HomepageChips {
+    border: 0;
+    border-radius: 0 0 11px 11px;
+  }
+
+  .HomepageChips {
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--hb-line);
+    border-radius: 0;
+  }
+
+  &.HomepageSection--collapsed .HomepageChips {
+    border-bottom: 0;
+  }
+
+  .HomepageFilters {
+    padding: 14px 18px 18px;
+  }
+
+  &.HomepageFiltersModal .HomepageFilters {
+    padding: 0;
+  }
+
+  .TrackerInfo-url {
+    display: table;
+    margin: 6px auto;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--hbs-control);
+  }
+
+  .TrackerInfo-copyBtn.Button {
+    padding: 8px 26px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--hbs-primary);
+    color: var(--hbs-button-color);
+
+    &:hover {
+      filter: brightness(1.08);
     }
+  }
 
-    .HomepageSection-title {
-        color: var(--hbs-heading);
-        font-size: 12px;
-        letter-spacing: 0.08em;
+  .TrackerStats-grid {
+    gap: 12px;
+  }
+
+  .TrackerStats-item {
+    min-width: 112px;
+    padding: 12px 14px 10px;
+    border: 1px solid var(--hbo-edge-soft);
+    border-radius: 12px;
+    background: var(--hbo-tint-soft);
+
+    .icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      margin-bottom: 6px;
+      border-radius: 50%;
+      background: var(--hbs-red-soft);
+      font-size: 15px;
     }
-
-    .HomepageSection-toggle {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 26px;
-        height: 26px;
-        border-radius: 50%;
-        background: var(--hbo-ring);
-        color: var(--hbs-primary);
-        font-size: 11px;
-    }
-
-    .HomepageSection-body {
-        border: none;
-        padding: 22px 20px;
-    }
-
-    .HomepageMainBlock-divider {
-        margin: 20px 0;
-    }
-
-    // Tracker info: URLs as monospace pills, copy button in the primary colour.
-    .TrackerInfo-url {
-        display: inline-block;
-        margin: 3px 0;
-        padding: 4px 12px;
-        border-radius: 999px;
-        background: var(--hbs-control);
-    }
-
-    .TrackerInfo-copyBtn {
-        background: var(--hbs-primary) !important;
-        color: var(--hbs-button-color) !important;
-        border: none !important;
-        border-radius: 999px !important;
-        padding: 8px 26px !important;
-        box-shadow: 0 6px 16px -10px var(--hbs-primary);
-
-        &:hover {
-            filter: brightness(1.08);
-        }
-    }
-
-    // Stats: tiles with an icon chip.
-    .TrackerStats-grid {
-        gap: 12px;
-    }
-
-    .TrackerStats-item {
-        min-width: 112px;
-        padding: 12px 14px 10px;
-        border: 1px solid var(--hbo-edge-soft);
-        border-radius: 12px;
-        background: var(--hbo-tint-soft);
-        transition: transform 0.15s ease, border-color 0.15s ease;
-
-        &:hover {
-            transform: translateY(-2px);
-            border-color: var(--hbo-edge);
-        }
-
-        i {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 34px;
-            height: 34px;
-            margin-bottom: 6px;
-            border-radius: 50%;
-            background: var(--hbo-chip);
-            font-size: 15px;
-        }
-    }
-
-    .TrackerStats-label,
-    .TrackerStats-sectionLabel {
-        letter-spacing: 0.06em;
-    }
-
-    // Filters: soft filled inputs, primary focus ring.
-    .AdvancedFilters {
-        border: none;
-        padding: 14px 18px 18px;
-    }
-
-    .AdvancedFilters-rangeLabel {
-        font-size: 10.5px;
-        letter-spacing: 0.06em;
-    }
-
-    .AdvancedFilters-moreToggle {
-        background: var(--hbs-control);
-        border-color: transparent;
-
-        &.has-active,
-        &:hover {
-            border-color: var(--hbs-primary);
-        }
-    }
-
-    .AdvancedFilters-badge {
-        background: var(--hbs-primary);
-        color: var(--hbs-button-color);
-    }
-
-    .AdvancedFilters-typeSwitch {
-        background: var(--hbs-control);
-        border-color: transparent;
-    }
-
-    .AdvancedFilters-typeOption.is-active {
-        background: var(--hbs-primary);
-        color: var(--hbs-button-color);
-    }
-
-    .AdvancedFilters-range {
-        .FormControl,
-        select {
-            min-height: 34px;
-            border-radius: 8px;
-
-            &:hover {
-                border-color: var(--hbo-edge-soft);
-            }
-
-            &:focus {
-                border-color: var(--hbs-primary);
-                box-shadow: 0 0 0 3px var(--hbo-ring);
-            }
-        }
-
-        &.is-active .AdvancedFilters-rangeLabel {
-            color: var(--hbs-primary);
-        }
-    }
-
-    .AdvancedFilters-field {
-        label {
-            font-size: 10.5px;
-            letter-spacing: 0.06em;
-        }
-
-        .FormControl,
-        select {
-            min-height: 34px;
-            border-radius: 8px;
-
-            &:hover {
-                border-color: var(--hbo-edge-soft);
-            }
-
-            &:focus {
-                border-color: var(--hbs-primary);
-                box-shadow: 0 0 0 3px var(--hbo-ring);
-            }
-        }
-    }
+  }
 }
 
-// ========================================
-// Responsive
-// ========================================
+@media @phone {
+  .HomepageSection--stats .HomepageSection-body {
+    padding: 16px 12px;
+  }
 
-@media (max-width: 768px) {
-    .TrackerStats-grid {
-        gap: 15px;
+  .TrackerStats-grid {
+    gap: 15px;
+  }
+
+  .TrackerStats-item {
+    min-width: 70px;
+  }
+
+  .HomepageSection--original .TrackerStats-item {
+    min-width: 96px;
+    padding: 10px 10px 8px;
+  }
+
+  .HomepageChips {
+    flex-wrap: wrap;
+
+    &-list {
+      flex: 1 0 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
-    .TrackerStats-item {
-        min-width: 70px;
+    &-list li {
+      flex: none;
     }
 
-    .HomepageSection--original .TrackerStats-item {
-        min-width: 96px;
-        padding: 10px 10px 8px;
+    &-chip {
+      min-height: 32px;
     }
 
-    .AdvancedFilters-row {
-        flex-direction: column;
-        gap: 8px;
+    &-total {
+      flex: 1;
+    }
+  }
+
+  .HomepageFilters {
+    &-row,
+    &-grid {
+      display: grid;
+      grid-template-columns: ~"repeat(2, minmax(0, 1fr))";
     }
 
-    .AdvancedFilters-field {
-        min-width: 100%;
-
-        &--right {
-            margin-left: 0;
-            min-width: 100%;
-        }
+    &-more {
+      flex: 1;
+      justify-content: center;
+      min-height: 38px;
     }
 
-    // "More filters": full-width toggle, one field per row, 16px inputs (no iOS zoom).
-    .AdvancedFilters-footer {
-        justify-content: stretch;
-    }
+    &-type {
+      display: flex;
+      flex: 1 1 100%;
 
-    .AdvancedFilters-moreToggle {
-        flex: 1;
-        justify-content: center;
-        min-height: 38px;
-    }
-
-    .AdvancedFilters-typeSwitch {
-        display: flex;
-        flex: 1 1 100%;
-    }
-
-    .AdvancedFilters-typeOption {
+      button {
         flex: 1;
         min-height: 34px;
-        font-size: 13px;
+      }
+    }
+  }
+
+  .HomepageField {
+    &--wide,
+    &--range,
+    &--sort {
+      grid-column: ~"1 / -1";
     }
 
-    .AdvancedFilters-grid {
-        grid-template-columns: 1fr;
+    &-control .FormControl {
+      height: 40px;
+      font-size: 16px;
     }
 
-    .AdvancedFilters-range .FormControl,
-    .AdvancedFilters-range select {
-        font-size: 16px;
-        min-height: 38px;
+    &-turn {
+      width: 40px;
+      height: 40px;
     }
+
+    &-clear {
+      width: 30px;
+      height: 30px;
+    }
+  }
+
+  .HomepageFilters--phone > .Button {
+    min-height: 40px;
+  }
 }
 
-// ========================================
-// Override default Flarum styles when blocks active
-// ========================================
-
-.IndexPage {
-    .Hero {
-        &:empty {
-            display: none;
-        }
-    }
-}
-
-// ========================================
-// Mobile discussion list: right-column restack for non-thumb cases
-// ========================================
-// Fallback that applies whenever homepage-blocks is loaded (typically
-// always in production). When thumb-sliders is off, default Flarum on
-// mobile shows: tag inline in the main flow, count as a wide pill at
-// top:12 right:12, views as a pill at top:35 right:58 (FoF default).
-// We restack everything into a single right column with consistent
-// right alignment matching the order used in thumbs mode:
-//   tag (row 1) → stars (row 2, only if topic-rating loaded)
-//   → count (row 2 or 3) → views (row 3 or 4)
-//
-// Rows are 20px apart, anchored at top:14 from content. Items need
-// extra min-height since the natural height (~62px) is too short.
-@media (max-width: 767.98px) {
-    .DiscussionListItem-content:not(.has-ThumbSlider) {
-        // Tag at row 1 (always, when present)
-        .DiscussionListItem-info > .item-tags {
-            position: absolute;
-            right: 12px;
-            top: 14px;
-            margin: 0;
-            z-index: 1;
-        }
-
-        // Default Flarum mobile centers the count inside a 40px-wide
-        // stats column (align-items:center). That puts count's right
-        // edge 8px LEFT of where views lands (views uses right:12 of
-        // content directly). Shrink stats and align right so count
-        // and views right-edges match.
-        .DiscussionListItem-stats {
-            top: 34px !important;
-            right: 12px !important;
-            width: auto !important;
-            align-items: flex-end !important;
-        }
-
-        .DiscussionListItem-count {
-            background: transparent !important;
-            color: var(--muted-color);
-            padding: 0;
-            border-radius: 0;
-            font-size: 11px;
-            gap: 4px;
-            width: auto;
-
-            .icon {
-                display: inline-block !important;
-                width: 14px;
-                font-size: 11px;
-                text-align: center;
-                margin: 0;
-            }
-        }
-
-        // With views (no rating): tag(14), count(34), views(54)
-        &:has(.item-discussion-views):not(:has(.item-rating)) {
-            min-height: 80px;
-
-            .item-discussion-views {
-                top: 54px !important;
-                right: 12px !important;
-                bottom: auto !important;
-                background: transparent !important;
-                padding: 0 !important;
-                border-radius: 0 !important;
-                margin: 0 !important;
-                font-size: 11px !important;
-                width: auto !important;
-
-                .icon {
-                    width: 14px !important;
-                    font-size: 11px !important;
-                }
-            }
-        }
-    }
+@media (prefers-reduced-motion: reduce) {
+  .HomepageSection-toggle,
+  .HomepageFilters-panel,
+  .HomepageFilters-chevron {
+    transition: none;
+  }
 }

@@ -4,17 +4,11 @@ namespace TryHackX\HomepageBlocks\Search\Advanced;
 
 use Carbon\Carbon;
 
-/**
- * Date range on a datetime column of `discussions`. Each bound is either
- *   - a unix timestamp — the panel sends the visitor's own local day bounds this way,
- *     because Flarum stores and compares datetimes in UTC; or
- *   - a date "YYYY-MM-DD" (a UTC day; the "to" day is included in full).
- */
 abstract class AbstractDateRangeFilter extends AbstractRangeFilter
 {
     protected function bounds(): array
     {
-        return [0, 253_402_300_799]; // 9999-12-31 23:59:59
+        return [0, 253_402_300_799];
     }
 
     protected function parseSide(string $side, bool $isMax): int|float|null

@@ -7,10 +7,6 @@ use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\Test;
 use TryHackX\HomepageBlocks\Meta\MetaIndexer;
 
-/**
- * The index follows the forum through the real API (events fire only there, not for
- * rows inserted by prepareDatabase): start → edit the first post → rename → delete.
- */
 class AdvancedFiltersIndexingTest extends TestCase
 {
     use RetrievesAuthorizedUsers;
@@ -23,7 +19,6 @@ class AdvancedFiltersIndexingTest extends TestCase
         $this->setting('tryhackx-homepage-blocks.adv_enabled', '1');
         $this->setting('tryhackx-homepage-blocks.adv_f_size', '1');
         $this->setting('tryhackx-homepage-blocks.adv_f_type', '1');
-        // Let the admin start a discussion without picking tags.
         $this->setting('flarum-tags.min_primary_tags', '0');
         $this->setting('flarum-tags.min_secondary_tags', '0');
         $this->prepareDatabase(['users' => [$this->normalUser()]]);
@@ -55,7 +50,6 @@ class AdvancedFiltersIndexingTest extends TestCase
         $this->assertNotNull($row, 'indexed when started');
         $this->assertSame([26 * 1024 ** 3, 1, 51], [(int) $row->size_bytes, (int) $row->is_series, (int) $row->duration_min]);
 
-        // Editing the first post re-reads it.
         $response = $this->send($this->request('PATCH', "/api/posts/$postId", [
             'authenticatedAs' => 1,
             'json' => ['data' => ['type' => 'posts', 'id' => (string) $postId, 'attributes' => ['content' => '[b]Rozmiar:[/b] 30 GiB']]],
@@ -63,7 +57,6 @@ class AdvancedFiltersIndexingTest extends TestCase
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $this->assertSame(30 * 1024 ** 3, (int) $this->row($id)->size_bytes);
 
-        // Renaming re-reads the title (year).
         $response = $this->send($this->request('PATCH', "/api/discussions/$id", [
             'authenticatedAs' => 1,
             'json' => ['data' => ['type' => 'discussions', 'id' => (string) $id, 'attributes' => ['title' => 'Utopia (2013 - 2014) [30 GiB]']]],
@@ -71,7 +64,6 @@ class AdvancedFiltersIndexingTest extends TestCase
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $this->assertSame([2013, 2014], [(int) $this->row($id)->year_start, (int) $this->row($id)->year_end]);
 
-        // Deleting removes the row.
         $response = $this->send($this->request('DELETE', "/api/discussions/$id", ['authenticatedAs' => 1]));
         $this->assertSame(204, $response->getStatusCode(), (string) $response->getBody());
         $this->assertNull($this->row($id));

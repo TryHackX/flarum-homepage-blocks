@@ -1,212 +1,191 @@
 import app from 'flarum/forum/app';
+import { CHOICES } from './choices';
 
-/**
- * "More filters" — shared helpers for AdvancedFilters / MoreFilters.
- *
- * The admin switches arrive as the forum attribute `tryhackxHomepageAdv`
- * (null while the feature is off): { filters: [ids], typePlacement, typeLabel,
- * openDefault, sorts: ['size','year'], binaryUnits }.
- *
- * Every range is sent to the API as `filter[<key>]=min..max` (either side optional);
- * see src/Search/Advanced/*. Empty / invalid fields are never sent (an empty filter
- * would still count as "active" server-side).
- */
-
-/**
- * Panel fields in display order, in groups (a group's heading shows only when one of
- * its fields is enabled). kind: date | int | decimal | size | magnet
- */
 export const GROUPS = ['release', 'community', 'dates'];
 
 export const FIELDS = [
-    // Release data (the metadata index)
-    { id: 'size', key: 'sizeRange', kind: 'size', group: 'release' },
-    { id: 'year', key: 'yearRange', kind: 'int', group: 'release', placeholderFrom: '1990', placeholderTo: '2025' },
-    { id: 'duration', key: 'durationRange', kind: 'int', group: 'release' },
-    { id: 'seasons', key: 'seasonsRange', kind: 'int', group: 'release' },
-    { id: 'episodes', key: 'episodesRange', kind: 'int', group: 'release' },
-    { id: 'imdb', key: 'imdbRange', kind: 'decimal', group: 'release' },
-    { id: 'filmweb', key: 'filmwebRange', kind: 'decimal', group: 'release' },
-    // Ratings & popularity (the same figures the sort options use)
-    { id: 'steam', key: 'steamRange', kind: 'decimal', group: 'community' },
-    { id: 'rating', key: 'ratingRange', kind: 'decimal', group: 'community' },
-    { id: 'rating_count', key: 'ratingCountRange', kind: 'int', group: 'community' },
-    { id: 'rated', key: 'ratedRange', kind: 'date', group: 'community' },
-    { id: 'views', key: 'viewsRange', kind: 'int', group: 'community' },
-    { id: 'replies', key: 'repliesRange', kind: 'int', group: 'community' },
-    { id: 'clicks', key: 'clicksRange', kind: 'int', group: 'community' },
-    { id: 'clicks_top', key: 'clicksTopRange', kind: 'int', group: 'community' },
-    { id: 'clicked', key: 'clickedRange', kind: 'date', group: 'community' },
-    { id: 'magnet', key: 'hasMagnet', kind: 'magnet', group: 'community' },
-    // Dates
-    { id: 'created', key: 'createdRange', kind: 'date', group: 'dates' },
-    { id: 'active', key: 'activeRange', kind: 'date', group: 'dates' },
+  { id: 'quality', key: 'quality', kind: 'choice', group: 'release' },
+  { id: 'source', key: 'mediaSource', kind: 'choice', group: 'release' },
+  { id: 'language', key: 'mediaLanguage', kind: 'choice', group: 'release' },
+  { id: 'size', key: 'sizeRange', kind: 'size', group: 'release' },
+  { id: 'year', key: 'yearRange', kind: 'int', group: 'release', placeholderFrom: '1990', placeholderTo: '2025' },
+  { id: 'duration', key: 'durationRange', kind: 'int', group: 'release' },
+  { id: 'seasons', key: 'seasonsRange', kind: 'int', group: 'release' },
+  { id: 'episodes', key: 'episodesRange', kind: 'int', group: 'release' },
+  { id: 'imdb', key: 'imdbRange', kind: 'decimal', group: 'release' },
+  { id: 'filmweb', key: 'filmwebRange', kind: 'decimal', group: 'release' },
+  { id: 'steam', key: 'steamRange', kind: 'decimal', group: 'community' },
+  { id: 'rating', key: 'ratingRange', kind: 'decimal', group: 'community' },
+  { id: 'rating_count', key: 'ratingCountRange', kind: 'int', group: 'community' },
+  { id: 'rated', key: 'ratedRange', kind: 'date', group: 'community' },
+  { id: 'views', key: 'viewsRange', kind: 'int', group: 'community' },
+  { id: 'replies', key: 'repliesRange', kind: 'int', group: 'community' },
+  { id: 'clicks', key: 'clicksRange', kind: 'int', group: 'community' },
+  { id: 'clicks_top', key: 'clicksTopRange', kind: 'int', group: 'community' },
+  { id: 'clicked', key: 'clickedRange', kind: 'date', group: 'community' },
+  { id: 'magnet', key: 'hasMagnet', kind: 'magnet', group: 'community' },
+  { id: 'created', key: 'createdRange', kind: 'date', group: 'dates' },
+  { id: 'active', key: 'activeRange', kind: 'date', group: 'dates' },
 ];
 
 export const TYPE_FIELD = { id: 'type', key: 'mediaType', kind: 'type', group: 'release' };
 
 export const SIZE_UNITS = ['MB', 'GB', 'TB'];
 
-/** The admin payload, or null while the feature is off. */
 export function advConfig() {
-    const cfg = app.forum.attribute('tryhackxHomepageAdv');
-    return cfg && typeof cfg === 'object' ? cfg : null;
+  const cfg = app.forum.attribute('tryhackxHomepageAdv');
+  return cfg && typeof cfg === 'object' ? cfg : null;
 }
 
 export function isEnabled(id) {
-    const cfg = advConfig();
-    return !!cfg && Array.isArray(cfg.filters) && cfg.filters.indexOf(id) !== -1;
+  const cfg = advConfig();
+  return !!cfg && Array.isArray(cfg.filters) && cfg.filters.indexOf(id) !== -1;
 }
 
-/**
- * Is the Type filter on, and where does it go: 'button' (a switch next to "More
- * filters", default) | 'main' (a select in the main row) | 'panel' | null (off)?
- */
 export function typePlacement() {
-    if (!isEnabled('type')) return null;
-    const p = advConfig().typePlacement;
-    return p === 'main' || p === 'panel' ? p : 'button';
+  if (!isEnabled('type')) return null;
+  const p = advConfig().typePlacement;
+  return p === 'main' || p === 'panel' ? p : 'button';
 }
 
-/** Panel fields the admin enabled (Type included when it lives in the panel). */
 export function panelFields() {
-    const fields = FIELDS.filter((f) => isEnabled(f.id));
-    return typePlacement() === 'panel' ? [TYPE_FIELD].concat(fields) : fields;
+  const fields = FIELDS.filter((f) => isEnabled(f.id));
+  return typePlacement() === 'panel' ? [TYPE_FIELD].concat(fields) : fields;
 }
 
 export function sortEnabled(id) {
-    const cfg = advConfig();
-    return !!cfg && Array.isArray(cfg.sorts) && cfg.sorts.indexOf(id) !== -1;
+  const cfg = advConfig();
+  return !!cfg && Array.isArray(cfg.sorts) && cfg.sorts.indexOf(id) !== -1;
 }
 
-/** Fresh "More filters" state (all fields empty). */
 export function emptyAdvState() {
-    const state = { mediaType: 'all', sizeUnit: 'GB', hasMagnet: '' };
-    FIELDS.forEach((f) => {
-        if (f.kind !== 'magnet') {
-            state[f.id + 'From'] = '';
-            state[f.id + 'To'] = '';
-        }
-    });
-    return state;
+  const state = { mediaType: 'all', sizeUnit: 'GB', hasMagnet: '' };
+
+  FIELDS.forEach(({ id, kind }) => {
+    if (kind === 'choice') state[id] = '';
+    else if (kind !== 'magnet') state[id + 'From'] = state[id + 'To'] = '';
+  });
+
+  return state;
 }
 
-const NUMBER = /^\d{1,15}([.,]\d{1,6})?$/;
+const NUMBER = /^\d{1,15}(?:[.,]\d{1,6})?$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Local day → unix seconds (start of that day, or its last second for "to"). */
-function dayBound(value, end) {
-    const m = DATE.exec(value || '');
-    if (!m) return null;
-    const date = new Date(+m[1], +m[2] - 1, +m[3] + (end ? 1 : 0), 0, 0, 0, 0);
-    if (isNaN(date.getTime())) return null;
-    const ts = Math.floor(date.getTime() / 1000) - (end ? 1 : 0);
-    return ts >= 0 ? ts : null; // the API takes unix timestamps ≥ 1970
-}
-
-/** Server-side limits (see src/Search/Advanced/*): whole numbers and maxima per field. */
 const LIMITS = {
-    year: { int: true, max: 9999 },
-    seasons: { int: true, max: 500 },
-    episodes: { int: true, max: 100000 },
-    duration: { int: true, max: 6000 },
-    imdb: { max: 10 },
-    filmweb: { max: 10 },
-    steam: { max: 100 },
-    rating: { max: 5 },
+  year: 9999,
+  seasons: 500,
+  episodes: 100000,
+  duration: 6000,
+  imdb: 10,
+  filmweb: 10,
+  steam: 100,
+  rating: 5,
 };
 
-function numeric(value, field) {
-    const v = String(value || '').trim();
-    if (v === '') return { empty: true };
-    if (!NUMBER.test(v)) return { invalid: true };
-    const limits = LIMITS[field.id] || {};
-    const n = parseFloat(v.replace(',', '.'));
-    if ((field.kind === 'int' || limits.int) && !/^\d+$/.test(v)) return { invalid: true };
-    if (limits.max !== undefined && n > limits.max) return { invalid: true };
-    return { value: n, text: v.replace(',', '.') };
+function dayBound(value, end) {
+  const [, year, month, day] = DATE.exec(value) || [];
+  const time = year ? new Date(+year, +month - 1, +day + (end ? 1 : 0)).getTime() : NaN;
+
+  return time >= 0 ? Math.floor(time / 1000) - (end ? 1 : 0) : null;
+}
+
+export function dayOf(seconds) {
+  const date = new Date(seconds * 1000);
+
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+function numeric(raw, field) {
+  const text = String(raw || '').replace(/\s/g, '');
+
+  if (!text) return {};
+  if (!NUMBER.test(text)) return { problem: 'number' };
+  if (field.kind === 'int' && !/^\d+$/.test(text)) return { problem: 'integer' };
+
+  const value = parseFloat(text.replace(',', '.'));
+
+  return value > LIMITS[field.id] ? { problem: 'max', limit: LIMITS[field.id] } : { value, text: text.replace(',', '.') };
 }
 
 /**
- * One field's API value: { value } to send, { empty } when unset, { invalid } when
- * the input can't be used (bad number, "from" > "to").
+ * @returns {{value?: string, problem?: string, limit?: number}} value to send, a problem to show, or neither for an empty field
  */
 export function fieldValue(field, state) {
-    if (field.kind === 'type') {
-        return state.mediaType === 'movie' || state.mediaType === 'series' ? { value: state.mediaType } : { empty: true };
-    }
-    if (field.kind === 'magnet') {
-        // "yes" / "no", never "1" / "0": the facets endpoint treats a bare "0" as "All".
-        if (state.hasMagnet === '1') return { value: 'yes' };
-        if (state.hasMagnet === '0') return { value: 'no' };
-        return { empty: true };
-    }
+  if (field.kind === 'type') return state.mediaType === 'all' ? {} : { value: state.mediaType };
+  if (field.kind === 'choice') return state[field.id] ? { value: state[field.id] } : {};
+  if (field.kind === 'magnet') return state.hasMagnet === '' ? {} : { value: state.hasMagnet === '1' ? 'yes' : 'no' };
 
-    const fromRaw = state[field.id + 'From'];
-    const toRaw = state[field.id + 'To'];
+  const raw = [state[field.id + 'From'], state[field.id + 'To']];
 
-    if (field.kind === 'date') {
-        const from = fromRaw ? dayBound(fromRaw, false) : null;
-        const to = toRaw ? dayBound(toRaw, true) : null;
-        if ((fromRaw && from === null) || (toRaw && to === null)) return { invalid: true };
-        if (from === null && to === null) return { empty: true };
-        if (from !== null && to !== null && from > to) return { invalid: true };
-        return { value: (from === null ? '' : from) + '..' + (to === null ? '' : to) };
-    }
+  if (field.kind === 'date') {
+    const [from, to] = raw.map((day, i) => (day ? dayBound(day, i === 1) : undefined));
 
-    const from = numeric(fromRaw, field);
-    const to = numeric(toRaw, field);
-    if (from.invalid || to.invalid) return { invalid: true };
-    if (from.empty && to.empty) return { empty: true };
-    if (!from.empty && !to.empty && from.value > to.value) return { invalid: true };
+    if (from === null || to === null) return { problem: 'date' };
+    if (from === undefined && to === undefined) return {};
 
-    const unit = field.kind === 'size' ? (SIZE_UNITS.indexOf(state.sizeUnit) !== -1 ? state.sizeUnit : 'GB') : '';
-    const side = (n) => (n.empty ? '' : n.text + unit);
-    return { value: side(from) + '..' + side(to) };
+    return from > to ? { problem: 'order' } : { value: `${from ?? ''}..${to ?? ''}` };
+  }
+
+  const [from, to] = raw.map((number) => numeric(number, field));
+
+  if (from.problem || to.problem) return from.problem ? from : to;
+  if (from.text === undefined && to.text === undefined) return {};
+  if (from.value > to.value) return { problem: 'order' };
+
+  const unit = field.kind === 'size' ? state.sizeUnit : '';
+  const side = ({ text }) => (text === undefined ? '' : text + unit);
+
+  return { value: `${side(from)}..${side(to)}` };
 }
 
-/** `filter` entries for every usable panel field (+ Type when it is in the main row). */
+export function readField(field, value, state) {
+  if (field.kind === 'type') state.mediaType = ['movie', 'series'].includes(value) ? value : 'all';
+  else if (field.kind === 'choice') state[field.id] = CHOICES[field.id] && !CHOICES[field.id].includes(value) ? '' : value;
+  else if (field.kind === 'magnet') state.hasMagnet = { yes: '1', no: '0' }[value] ?? '';
+  else {
+    const [from = '', to = ''] = value.split('..');
+
+    if (field.kind === 'size') state.sizeUnit = SIZE_UNITS.find((unit) => (to || from).endsWith(unit)) || 'GB';
+
+    const side = (text) => (field.kind === 'date' ? (/^\d+$/.test(text) ? dayOf(+text) : '') : text.replace(/[A-Z]+$/, ''));
+
+    state[field.id + 'From'] = side(from);
+    state[field.id + 'To'] = side(to);
+  }
+}
+
+export function allFields() {
+  const fields = FIELDS.filter(({ id }) => isEnabled(id));
+
+  return typePlacement() ? [TYPE_FIELD, ...fields] : fields;
+}
+
 export function advFilterParams(state) {
-    const out = {};
-    if (!advConfig() || !state) return out;
-
-    const fields = panelFields().slice();
-    const placement = typePlacement();
-    if (placement === 'main' || placement === 'button') fields.push(TYPE_FIELD);
-
-    fields.forEach((field) => {
-        const r = fieldValue(field, state);
-        if (r.value !== undefined && r.value !== '') out[field.key] = r.value;
-    });
-    return out;
+  return Object.fromEntries(
+    allFields()
+      .map((field) => [field.key, fieldValue(field, state).value])
+      .filter(([, value]) => value !== undefined)
+  );
 }
 
-/** How many panel fields currently filter the list (the toggle's badge). */
+export function clearField(field, state) {
+  const empty = emptyAdvState();
+
+  if (field.kind === 'type') state.mediaType = 'all';
+  else if (field.kind === 'choice') state[field.id] = '';
+  else if (field.kind === 'magnet') state.hasMagnet = '';
+  else ['From', 'To'].forEach((side) => (state[field.id + side] = empty[field.id + side]));
+}
+
 export function activePanelCount(state) {
-    if (!advConfig() || !state) return 0;
-    return panelFields().filter((f) => fieldValue(f, state).value !== undefined).length;
+  return panelFields().filter((field) => fieldValue(field, state).value !== undefined).length;
 }
 
-/** Clear the panel's fields (a Type control outside the panel keeps its value). */
-export function clearPanel(state) {
-    const fresh = emptyAdvState();
-    const keepType = typePlacement() !== 'panel' ? state.mediaType : 'all';
-    Object.keys(fresh).forEach((k) => {
-        if (k !== 'sizeUnit') state[k] = fresh[k];
-    });
-    state.mediaType = keepType;
-}
-
-/**
- * The panel starts collapsed on every visit (expanded only when the admin chose so)
- * and keeps the visitor's choice while they browse the forum (in memory, not stored).
- */
 export function isPanelOpen() {
-    if (typeof app.homepageAdvOpen === 'boolean') return app.homepageAdvOpen;
-    const cfg = advConfig();
-    return !!(cfg && cfg.openDefault);
+  return app.homepageAdvOpen ?? !!(advConfig() && advConfig().openDefault);
 }
 
 export function setPanelOpen(open) {
-    app.homepageAdvOpen = !!open;
+  app.homepageAdvOpen = open;
 }

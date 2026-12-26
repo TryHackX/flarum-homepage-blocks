@@ -4,11 +4,6 @@ namespace TryHackX\HomepageBlocks\Search\Advanced;
 
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * `filter[hasMagnet]=1` — only discussions with a magnet link (`0` = only without).
- * Reads tryhackx/flarum-magnet-link's `has_magnet_links` column; registered only while
- * that extension is enabled.
- */
 class HasMagnetFilter extends AbstractAdvancedFilter
 {
     public function getFilterKey(): string

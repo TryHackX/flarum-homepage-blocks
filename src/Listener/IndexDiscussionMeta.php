@@ -11,20 +11,6 @@ use Psr\Log\LoggerInterface;
 use TryHackX\HomepageBlocks\Advanced\AdvancedSettings;
 use TryHackX\HomepageBlocks\Meta\MetaIndexer;
 
-/**
- * Keeps the Advanced Filters index current:
- *
- *  - Started  — a new discussion. Dispatched after the discussion + first post are
- *               committed (the first post's own `Posted` fires inside that transaction,
- *               before `first_post_id` is set, so it is deliberately not used here).
- *  - Revised  — only when the edited post is the discussion's first post.
- *  - Renamed  — the title is a source of the size and the year.
- *  - Deleted  — drop the row (the foreign key cascades too; this covers databases
- *               running without foreign keys).
- *
- * Does nothing unless an index-backed filter or sort is enabled, and never throws into
- * the request that triggered it.
- */
 class IndexDiscussionMeta
 {
     public function __construct(

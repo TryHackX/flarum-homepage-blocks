@@ -5,10 +5,6 @@ namespace TryHackX\HomepageBlocks\Tests\integration\forum;
 use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\Test;
 
-/**
- * Renders the forum so this extension's resources/less/forum.less is actually
- * compiled (with core's LESS variables), and checks the theme / style wiring.
- */
 class FrontendAssetsTest extends TestCase
 {
     protected function setUp(): void
@@ -43,18 +39,12 @@ class FrontendAssetsTest extends TestCase
 
         $css = $this->compiledCss('forum');
 
-        // Auto: Flarum's live theme variables, per data-theme.
         $this->assertMatchesRegularExpression('/\[data-theme\^=light\]\s*\{[^}]*--hbs-control:var\(--control-bg/', $css);
         $this->assertMatchesRegularExpression('/\[data-theme\^=dark\]\s*\{[^}]*--hbs-control:var\(--control-bg\)/', $css);
-        // Forced modes: the forum's own palette, resolved from core's LESS variables.
         $this->assertMatchesRegularExpression('/html\.HomepageBlocks--light\s*\{[^}]*--hbs-body:#fff/', $css);
         $this->assertMatchesRegularExpression('/html\.HomepageBlocks--dark\s*\{[^}]*--hbs-body:hsl\(/', $css);
         $this->assertDoesNotMatchRegularExpression('/--hbs-button-color:if\(/', $css);
-        // Style tokens + the clear button's theme-aware glow.
-        $this->assertMatchesRegularExpression('/\.HomepageSection\s*\{[^}]*--hb-header-bg:var\(--hbs-control\)/', $css);
-        $this->assertStringContainsString('rgba(var(--hb-clear-rgb), 0.35)', $css);
-        // No leftovers from the old JS body class / LESS palette.
-        $this->assertStringNotContainsString('body.HomepageBlocks--dark', $css);
+        $this->assertMatchesRegularExpression('/\.HomepageSection,\s*\.HomepageFiltersModal\s*\{[^}]*--hb-header:var\(--hbs-control\)/', $css);
         $this->assertStringNotContainsString('@hb-', $css);
     }
 

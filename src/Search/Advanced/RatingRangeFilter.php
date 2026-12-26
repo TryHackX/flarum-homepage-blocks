@@ -4,10 +4,6 @@ namespace TryHackX\HomepageBlocks\Search\Advanced;
 
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * `filter[ratingRange]=3.5..5` — average star rating, 0–5 (tryhackx/flarum-topic-rating).
- * Unrated discussions (their average is stored as 0) never match.
- */
 class RatingRangeFilter extends AbstractRangeFilter
 {
     public function getFilterKey(): string

@@ -2,7 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Tests\unit;
 
-use Flarum\Http\UrlGenerator;
 use Flarum\Settings\SettingsRepositoryInterface;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -10,10 +9,9 @@ use Psr\Log\NullLogger;
 use TryHackX\HomepageBlocks\Api\FieldLengthModifier;
 use TryHackX\HomepageBlocks\Cache\Store;
 use TryHackX\HomepageBlocks\Http\TrackerWhitelistClient;
+use TryHackX\HomepageBlocks\Service\DescribeSender;
 use TryHackX\HomepageBlocks\Service\DescriptionPayload;
 use TryHackX\HomepageBlocks\Service\SentTopics;
-use TryHackX\HomepageBlocks\Service\TrackerQueue;
-use TryHackX\HomepageBlocks\Service\WhitelistScanner;
 
 class DescribeTopicsTest extends TestCase
 {
@@ -58,11 +56,11 @@ class DescribeTopicsTest extends TestCase
 
     private function send(TrackerWhitelistClient $tracker, array $topics, ?float $t0 = null, int $maxChars = self::LIMIT): array
     {
-        $url = (new \ReflectionClass(UrlGenerator::class))->newInstanceWithoutConstructor();
         $sent = (new \ReflectionClass(SentTopics::class))->newInstanceWithoutConstructor();
-        $queue = (new \ReflectionClass(TrackerQueue::class))->newInstanceWithoutConstructor();
-        $scanner = new WhitelistScanner($tracker, $url, new NullLogger(), new FieldLengthModifier($this->settings([]), new NullLogger()), $sent, $queue);
-        return (new \ReflectionMethod(WhitelistScanner::class, 'describeTopics'))->invoke($scanner, $topics, $maxChars, $t0);
+        $length = $this->createStub(FieldLengthModifier::class);
+        $length->method('contentMaxLength')->willReturn($maxChars);
+
+        return (new DescribeSender($tracker, $sent, $length))->send($topics, $t0);
     }
 
     private static function created(array $topics): array
@@ -298,6 +296,7 @@ class DescribeTopicsTest extends TestCase
     private function store(): Store
     {
         return new class implements Store {
+        public function usable(): bool { return true; }
             public array $data = [];
 
             public function read(string $key): ?array
@@ -310,7 +309,7 @@ class DescribeTopicsTest extends TestCase
                 $this->data[$key] = $value;
             }
 
-            public function withLock(string $key, callable $fn, bool $wait = true, mixed $fallback = null): mixed
+            public function withLock(string $key, callable $fn, bool $wait = true, mixed $fallback = null, int $seconds = 10): mixed
             {
                 return $fn();
             }

@@ -2,11 +2,6 @@
 
 namespace TryHackX\HomepageBlocks\Search\Advanced;
 
-/**
- * A filter range: "min..max" with either side optional ("5..", "..20", "5..20"), or a
- * single value ("7" = 7..7). Strict: anything else ("1...5", "a..b", "..") is null, so a
- * malformed value is simply ignored. min > max is swapped.
- */
 final class Range
 {
     public function __construct(
@@ -58,7 +53,6 @@ final class Range
         return new self($min, $max);
     }
 
-    /** Plain number, "," or "." as the decimal mark. */
     public static function number(string $text): ?float
     {
         $text = str_replace(',', '.', trim($text));
@@ -66,7 +60,6 @@ final class Range
         return preg_match('/^\d{1,15}(\.\d{1,6})?$/', $text) ? (float) $text : null;
     }
 
-    /** Both bounds clamped into [$lo, $hi]. */
     public function clamp(int|float $lo, int|float $hi): self
     {
         $c = fn ($v) => $v === null ? null : max($lo, min($hi, $v));

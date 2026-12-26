@@ -9,6 +9,7 @@ use Flarum\Post\Event\Posted;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
+use Flarum\User\User;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Connection;
@@ -20,19 +21,10 @@ use TryHackX\HomepageBlocks\Cache\Store;
 use TryHackX\HomepageBlocks\Http\TrackerWhitelistClient;
 use TryHackX\HomepageBlocks\Service\DescriptionPayload;
 use TryHackX\HomepageBlocks\Service\SentTopics;
+use TryHackX\HomepageBlocks\Service\TrackerHashes;
 use TryHackX\HomepageBlocks\Service\TrackerQueue;
 use TryHackX\HomepageBlocks\Service\TrackerSync;
 
-/**
- * The tracker whitelist sync runs after the transaction that saved the post commits —
- * never inside it (Flarum dispatches `Posted` for a new discussion's first post inside
- * the discussion-create transaction).
- *
- * The suite itself runs inside one test transaction (level 1), whose inline manager
- * would run after-commit callbacks at once; here a manager that fires them when the
- * app's own transaction commits back to level 1 is used instead, and the tracker
- * transport is a recording double. A submit seen at level 1 = after the commit.
- */
 class WhitelistSyncAfterCommitTest extends TestCase
 {
     use RetrievesAuthorizedUsers;
@@ -65,7 +57,7 @@ class WhitelistSyncAfterCommitTest extends TestCase
                 $manager = new class extends DatabaseTransactionsManager {
                     public function afterCommitCallbacksShouldBeExecuted($level)
                     {
-                        return $level === 1; // the test's own wrapping transaction
+                        return $level === 1;
                     }
                 };
                 $container->instance('db.transactions', $manager);
@@ -308,11 +300,8 @@ class WhitelistSyncAfterCommitTest extends TestCase
 
         $events->dispatch(new Posted($post));
         $this->assertCount(0, $this->tracker->calls);
-        $this->assertCount(1, $this->tracker->described);
-        $this->assertFalse($this->tracker->described[0]['topics'][0]['visible']);
-        $this->assertArrayNotHasKey('content', $this->tracker->described[0]['topics'][0]);
+        $this->assertCount(0, $this->tracker->described, 'a topic guests never saw stays unknown to the tracker');
 
-        $this->tracker->described = [];
         $this->tracker->audienceValue = 'members';
         $events->dispatch(new Posted($post));
         $this->assertCount(1, $this->tracker->calls);
@@ -665,49 +654,418 @@ class WhitelistSyncAfterCommitTest extends TestCase
     }
 
     #[Test]
-    public function the_description_pass_and_the_scan_never_run_together(): void
+    public function a_pass_waits_while_the_queue_is_being_sent(): void
     {
         $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
         $this->tracker->calls = [];
         $this->tracker->describeOn = true;
         $store = $this->app()->getContainer()->make(Store::class);
-        $store->write('whitelist:scan_running', ['until' => time() + 40], 60);
 
-        try {
-            [$describeStatus] = $this->describeAll();
-            $scan = $this->send($this->request('POST', '/api/tryhackx/homepage/whitelist/scan', [
-                'authenticatedAs' => 1,
-                'json' => ['cursor' => 0],
-            ]));
-        } finally {
-            $store->write('whitelist:scan_running', ['until' => 0], 5);
-        }
+        [$status, $result] = $store->withLock(TrackerSync::LOCK, fn () => $this->describeAll());
 
-        $this->assertSame(409, $describeStatus);
-        $this->assertSame(409, $scan->getStatusCode());
+        $this->assertSame(200, $status);
+        $this->assertSame([5, 0, 0, false], [$result['wait'], $result['next_cursor'], $result['processed'], $result['done']]);
         $this->assertCount(0, $this->tracker->calls);
         $this->assertCount(0, $this->tracker->described);
+        $this->assertTrue($this->describeAll()[1]['done']);
+    }
 
-        [$status] = $this->describeAll();
-        $this->assertSame(200, $status);
+    private function drainWithSweep(): array
+    {
+        return $this->app()->getContainer()->make(TrackerSync::class)->drain(5.0, true);
+    }
+
+    private function sweepAgain(): void
+    {
+        $this->app()->getContainer()->make(Store::class)->write('whitelist:sweep', ['next' => 0], 5);
     }
 
     #[Test]
-    public function a_dry_run_sends_no_description(): void
+    public function a_topic_hidden_during_the_scan_stays_withdrawn(): void
     {
-        $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
-        $this->tracker->calls = [];
         $this->tracker->describeOn = true;
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->tracker->onSubmit = function () use ($data) {
+            $this->tracker->onSubmit = null;
+            $this->patch('discussions', (int) $data['id'], ['isHidden' => true]);
+        };
 
-        $response = $this->send($this->request('POST', '/api/tryhackx/homepage/whitelist/scan', [
-            'authenticatedAs' => 1,
-            'json' => ['cursor' => 0, 'dry_run' => true],
-        ]));
+        $this->scan();
+        $this->drainWithSweep();
+
+        $this->assertFalse($this->lastDescribed()[0]['visible']);
+        $this->assertFalse($this->sentRow($data)['visible']);
+    }
+
+    #[Test]
+    public function a_deleted_account_leaves_no_name_on_the_tracker(): void
+    {
+        $this->prepareDatabase([User::class => [['id' => 7, 'username' => 'znikam', 'email' => 'znikam@machine.local', 'is_email_confirmed' => 1]]]);
+        $this->tracker->describeOn = true;
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->database()->table('discussions')->where('id', $data['id'])->update(['user_id' => 7]);
+        $this->database()->table('posts')->where('discussion_id', $data['id'])->update(['user_id' => 7]);
+        $this->describeAll();
+        $this->assertSame('znikam', $this->lastDescribed()[0]['author']['name']);
+
+        $this->patch('users', 7, ['username' => 'nowa_nazwa']);
+        $this->assertSame('nowa_nazwa', $this->lastDescribed()[0]['author']['name'], 'a new name goes out at once');
+
+        $this->assertSame(204, $this->send($this->request('DELETE', '/api/users/7', ['authenticatedAs' => 1]))->getStatusCode());
+        $this->assertNull($this->lastDescribed()[0]['author']);
+    }
+
+    #[Test]
+    public function closing_a_tag_withdraws_its_topics_and_opening_it_sends_them_again(): void
+    {
+        $this->prepareDatabase(['tags' => [['id' => 7, 'name' => 'Dzial', 'slug' => 'dzial', 'position' => 0]]]);
+        $this->tracker->describeOn = true;
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->patch('discussions', (int) $data['id'], [], ['tags' => ['data' => [['type' => 'tags', 'id' => '7']]]]);
+        $this->drainWithSweep();
+        $this->tracker->described = [];
+
+        $this->database()->table('tags')->where('id', 7)->update(['is_restricted' => 1]);
+        $this->drainWithSweep();
+        $this->assertCount(0, $this->tracker->described, 'not before the next daily look');
+        $this->sweepAgain();
+        $this->drainWithSweep();
+        $this->assertFalse($this->lastDescribed()[0]['visible']);
+
+        $this->database()->table('tags')->where('id', 7)->update(['is_restricted' => 0]);
+        $this->sweepAgain();
+        $this->drainWithSweep();
+        $this->assertArrayNotHasKey('visible', $this->lastDescribed()[0]);
+        $count = count($this->tracker->described);
+        $this->sweepAgain();
+        $this->drainWithSweep();
+        $this->assertCount($count, $this->tracker->described, 'an unchanged topic is not sent');
+    }
+
+    #[Test]
+    public function with_descriptions_off_a_hidden_topic_is_still_withdrawn_and_nothing_new_is_sent(): void
+    {
+        $this->tracker->describeOn = true;
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->tracker->describeOn = false;
+        $this->tracker->described = [];
+
+        $this->patch('posts', $this->firstPostId($data), ['content' => 'New text magnet:?xt=urn:btih:' . self::HASH]);
+        $this->assertCount(0, $this->tracker->described);
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => true]);
+
+        $this->assertCount(1, $this->tracker->described);
+        $this->assertFalse($this->lastDescribed()[0]['visible']);
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => false]);
+        $this->assertCount(1, $this->tracker->described);
+    }
+
+    private function pass(string $mode, int $cursor = 0): array
+    {
+        $response = $this->send($this->request('POST', '/api/tryhackx/homepage/whitelist/scan', ['authenticatedAs' => 1, 'json' => ['cursor' => $cursor, 'mode' => $mode]]));
+
+        return [$response->getStatusCode(), json_decode((string) $response->getBody(), true)];
+    }
+
+    #[Test]
+    public function every_description_can_be_withdrawn_at_once(): void
+    {
+        $this->tracker->describeOn = true;
+        $first = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $second = $this->startDiscussion('magnet:?xt=urn:btih:' . self::OTHER_HASH);
+        $this->assertSame([422, 'describe_enabled'], [($r = $this->pass('withdraw'))[0], $r[1]['error']], 'the next daily look would send them all again');
+
+        $this->tracker->describeOn = false;
+        $this->tracker->describeError = 'http_503';
+        $result = $this->pass('withdraw')[1];
+        $this->assertSame([2, 2, 2, 0], [$result['total_posts'], $result['processed'], $result['failed'], $result['queued']]);
+        $this->assertTrue($this->sentRow($first)['visible']);
+
+        $this->tracker->describeError = null;
+        $result = $this->pass('withdraw')[1];
+        $this->assertSame([true, 2, 0, 2], [$result['done'], $result['processed'], $result['failed'], $result['describe']['withdrawn']]);
+        $this->assertFalse($this->sentRow($first)['visible']);
+        $this->assertFalse($this->sentRow($second)['visible']);
+        $count = count($this->tracker->described);
+        $this->sweepAgain();
+        $this->drainWithSweep();
+        $this->assertCount($count, $this->tracker->described);
+    }
+
+    #[Test]
+    public function a_withdrawal_first_asks_a_tracker_whose_limits_were_forgotten(): void
+    {
+        $this->tracker->describeOn = true;
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->tracker->describeOn = false;
+        $this->tracker->stale = true;
+
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => true]);
+
+        $this->assertFalse($this->lastDescribed()[0]['visible']);
+        $this->assertFalse($this->sentRow($data)['visible']);
+    }
+
+    #[Test]
+    public function the_daily_look_and_the_button_find_a_closed_tag_also_with_descriptions_off(): void
+    {
+        $this->prepareDatabase(['tags' => [['id' => 7, 'name' => 'Dzial', 'slug' => 'dzial', 'position' => 0]]]);
+        $this->tracker->describeOn = true;
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->patch('discussions', (int) $data['id'], [], ['tags' => ['data' => [['type' => 'tags', 'id' => '7']]]]);
+        $this->drainWithSweep();
+        $this->tracker->describeOn = false;
+        $this->tracker->stale = true;
+        $this->database()->table('tags')->where('id', 7)->update(['is_restricted' => 1]);
+
+        $this->sweepAgain();
+        $this->drainWithSweep();
+        $this->assertFalse($this->sentRow($data)['visible']);
+
+        $this->database()->table('tags')->where('id', 7)->update(['is_restricted' => 0]);
+        $this->tracker->describeOn = true;
+        $this->assertSame([200, 1, 1, 1, true], [($r = $this->pass('check'))[0], $r[1]['total_posts'], $r[1]['processed'], $r[1]['queued'], $r[1]['done']]);
+        $this->drainWithSweep();
+        $this->assertTrue($this->sentRow($data)['visible']);
+    }
+
+    #[Test]
+    public function a_repeated_torrent_is_asked_about_once_a_day(): void
+    {
+        $this->tracker->describeOn = true;
+        $this->tracker->answers = [self::HASH => 'other_topic'];
+        $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $day = function (): int {
+            $before = count($this->tracker->described);
+            $this->sweepAgain();
+            for ($i = 0; $i < 12; $i++) {
+                $this->database()->table(TrackerQueue::TABLE)->update(['next_at' => Carbon::now()->subMinute()]);
+                $this->drainWithSweep();
+            }
+
+            return count($this->tracker->described) - $before;
+        };
+
+        $this->assertSame(7, $day(), 'the first day: eight tries together with the one at posting');
+        $this->database()->table(SentTopics::TABLE)->update(['sent_at' => Carbon::now()->subDay()]);
+        $this->assertSame(1, $day());
+    }
+
+    #[Test]
+    public function a_hash_another_topic_gave_back_is_described_later(): void
+    {
+        $this->tracker->describeOn = true;
+        $this->tracker->answers = [self::HASH => 'other_topic'];
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->assertSame(['error', null], [$this->sentRow($data)['state'], $this->sentRow($data)['sha']]);
+        $this->assertNotNull($this->database()->table(TrackerQueue::TABLE)->where('discussion_id', $data['id'])->first());
+
+        $this->tracker->answers = [];
+        $this->database()->table(TrackerQueue::TABLE)->update(['next_at' => Carbon::now()->subMinute()]);
+        $this->drainWithSweep();
+
+        $this->assertSame('published', $this->sentRow($data)['state']);
+        $this->assertNull($this->database()->table(TrackerQueue::TABLE)->where('discussion_id', $data['id'])->first());
+    }
+
+    #[Test]
+    public function a_topic_refused_before_the_update_is_asked_about_again(): void
+    {
+        $this->tracker->describeOn = true;
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->sweepAgain();
+        $this->drainWithSweep();
+        $this->assertCount(1, $this->tracker->described, 'an unchanged topic is not sent');
+        $this->database()->table(SentTopics::TABLE)->update(['state' => 'error', 'status' => 'other_topic', 'sent_at' => Carbon::now()->subMonth()]);
+
+        $this->sweepAgain();
+        $this->drainWithSweep();
+
+        $this->assertSame('published', $this->sentRow($data)['state']);
+    }
+
+    #[Test]
+    public function a_hash_never_registered_is_asked_about_eight_times(): void
+    {
+        $this->tracker->describeOn = true;
+        $this->tracker->answers = [self::HASH => 'not_registered'];
+        $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        for ($i = 0; $i < 12; $i++) {
+            $this->database()->table(TrackerQueue::TABLE)->update(['next_at' => Carbon::now()->subMinute()]);
+            $this->app()->getContainer()->make(TrackerSync::class)->drain(5.0);
+        }
+
+        $this->assertCount(8, $this->tracker->described);
+        $this->assertSame(0, $this->database()->table(TrackerQueue::TABLE)->count());
+    }
+
+    private function pendingTopic(): array
+    {
+        $this->extension('flarum-flags', 'flarum-approval');
+        $this->prepareDatabase([User::class => [$this->normalUser()], 'tags' => [['id' => 7, 'name' => 'Dzial', 'slug' => 'dzial', 'position' => 0]]]);
+        $this->app();
+        $this->database()->table('group_permission')->where('permission', 'like', '%startWithoutApproval')->delete();
+        $response = $this->send($this->request('POST', '/api/discussions', ['authenticatedAs' => 2, 'json' => ['data' => ['type' => 'discussions', 'attributes' => ['title' => 'Release', 'content' => 'magnet:?xt=urn:btih:' . self::HASH], 'relationships' => ['tags' => ['data' => [['type' => 'tags', 'id' => '7']]]]]]]));
+        $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+
+        return json_decode((string) $response->getBody(), true)['data'];
+    }
+
+    #[Test]
+    public function approving_a_topic_sends_the_magnets_of_all_its_posts(): void
+    {
+        $data = $this->pendingTopic();
+        $this->database()->table('posts')->update(['created_at' => Carbon::now()->subHour()]);
+        $response = $this->send($this->request('POST', '/api/posts', ['authenticatedAs' => 2, 'json' => ['data' => ['type' => 'posts', 'attributes' => ['content' => 'magnet:?xt=urn:btih:' . self::OTHER_HASH], 'relationships' => ['discussion' => ['data' => ['type' => 'discussions', 'id' => $data['id']]]]]]]));
+        $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertCount(0, $this->tracker->calls, 'nothing goes out before the approval');
+
+        $this->app()->getContainer()->make(Store::class)->withLock(TrackerSync::LOCK, fn () => $this->patch('posts', $this->firstPostId($data), ['isApproved' => true]));
+        $this->drain();
+
+        $sent = json_encode($this->tracker->calls);
+        $this->assertStringContainsString(self::HASH, $sent);
+        $this->assertStringContainsString(self::OTHER_HASH, $sent);
+    }
+
+    private function syncState(array $query = []): array
+    {
+        return json_decode((string) $this->send($this->request('GET', '/api/tryhackx/homepage/whitelist/status', ['authenticatedAs' => 1])->withQueryParams($query))->getBody(), true);
+    }
+
+    #[Test]
+    public function a_magnet_with_many_trackers_goes_out_short(): void
+    {
+        $magnet = 'magnet:?xt=urn:btih:' . self::HASH . '&dn=Some%20Film' . str_repeat('&tr=udp%3A%2F%2Ftracker.example.org%3A6969%2Fannounce', 20);
+        $this->startDiscussion($magnet);
+
+        $item = $this->tracker->calls[0]['items'][0];
+        $this->assertSame('magnet:?xt=urn:btih:' . self::HASH . '&dn=Some%20Film', $item['magnet']);
+        $this->assertSame('Some Film', $item['name']);
+        $this->assertLessThan(600, strlen(json_encode($item)));
+    }
+
+    #[Test]
+    public function a_call_the_tracker_finds_too_large_is_halved_until_it_fits(): void
+    {
+        $this->startDiscussion('No magnet here.');
+        $this->startDiscussion(self::magnets(1, 300));
+        $this->tracker->calls = [];
+        $this->tracker->maxItems = 80;
+
+        $result = $this->scan();
+
+        $this->assertTrue($result['done']);
+        $this->assertSame(300, $result['added']);
+        $this->assertSame([300, 150, 75, 75, 150, 75, 75], array_map(fn ($call) => count($call['items']), $this->tracker->calls));
+    }
+
+    #[Test]
+    public function what_the_tracker_refused_is_listed_until_it_takes_it(): void
+    {
+        $this->tracker->submitAnswers = [self::HASH => ['banned', null], self::OTHER_HASH => ['invalid', 'missing_name'], self::THIRD_HASH => ['pending', null]];
+        $data = $this->startDiscussion(implode("\n", array_map(fn ($h) => 'magnet:?xt=urn:btih:' . $h, [self::HASH, self::OTHER_HASH, self::THIRD_HASH])));
+
+        $hashes = $this->syncState()['hashes'];
+        $this->assertSame(['banned' => 1, 'invalid' => 1, 'pending' => 1], array_filter($hashes['counts']));
+        $byHash = array_column($hashes['latest'], null, 'hash');
+        $this->assertSame(['invalid', 'missing_name', (int) $data['id']], [$byHash[self::OTHER_HASH]['state'], $byHash[self::OTHER_HASH]['detail'], $byHash[self::OTHER_HASH]['discussion_id']]);
+        $this->assertSame([1, 1, 1], [($r = $this->scan())['pending'], $r['banned'], $r['invalid']]);
+
+        $this->tracker->submitAnswers = [self::THIRD_HASH => ['exists', null]];
+        $this->scan();
+        $this->assertSame(['pending' => 1], array_filter($this->syncState()['hashes']['counts']), 'a hash still waiting for a moderator is answered as already there');
+
+        $this->tracker->submitAnswers = [];
+        $this->scan();
+        $this->assertSame(0, array_sum($this->syncState()['hashes']['counts']));
+    }
+
+    #[Test]
+    public function a_hash_taken_off_the_forum_is_listed_until_it_comes_back(): void
+    {
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $reply = $this->reply($data, 'magnet:?xt=urn:btih:' . self::OTHER_HASH . ' magnet:?xt=urn:btih:' . self::HASH);
+        $replyId = (int) $this->database()->table('posts')->where('discussion_id', $data['id'])->max('id');
+
+        $this->patch('posts', $replyId, ['isHidden' => true]);
+        $latest = $this->syncState()['hashes']['latest'];
+        $this->assertSame([[self::OTHER_HASH, 'removed']], array_map(fn ($h) => [$h['hash'], $h['state']], $latest), 'the other hash is still in the first post');
+
+        $this->patch('posts', $replyId, ['isHidden' => false]);
+        $this->assertSame([], $this->syncState()['hashes']['latest']);
+
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => true]);
+        $this->assertCount(2, $this->syncState()['hashes']['latest'], 'a hidden topic keeps its posts, yet nobody sees them');
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => false]);
+        $this->assertSame([], $this->syncState()['hashes']['latest']);
+
+        $this->patch('posts', $replyId, ['content' => 'the link is gone, magnet:?xt=urn:btih:' . self::HASH . ' stays']);
+        $this->assertSame([self::OTHER_HASH], array_column($this->syncState()['hashes']['latest'], 'hash'));
+
+        $this->send($this->request('DELETE', '/api/discussions/' . $data['id'], ['authenticatedAs' => 1]));
+        $this->assertCount(2, $this->syncState()['hashes']['latest']);
+    }
+
+    #[Test]
+    public function every_removed_hash_can_be_copied_at_once(): void
+    {
+        $data = $this->startDiscussion(self::magnets(1, 60));
+        $this->startDiscussion(self::magnets(1, 2));
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => true]);
+
+        $this->assertLessThanOrEqual(20, count($this->syncState()['hashes']['latest']));
+        $this->assertCount(58, $this->syncState(['hashes' => 'removed'])['hashes']['latest'], 'without the two of another topic');
+    }
+
+    #[Test]
+    public function what_the_tracker_never_served_is_not_listed_as_removed(): void
+    {
+        $this->tracker->submitAnswers = [self::HASH => ['banned', null]];
+        $data = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => true]);
+        $this->assertSame([], $this->syncState()['hashes']['latest'], 'refused by the tracker, then taken off the forum');
+    }
+
+    #[Test]
+    public function a_topic_turned_down_before_anybody_saw_it_leaves_no_trace(): void
+    {
+        $data = $this->pendingTopic();
+        $this->patch('posts', $this->firstPostId($data), ['isHidden' => true]);
+        $this->patch('discussions', (int) $data['id'], ['isHidden' => true]);
+        $this->assertCount(0, $this->tracker->calls);
+        $this->assertSame(0, $this->database()->table(TrackerHashes::TABLE)->count());
+    }
+
+    #[Test]
+    public function removed_hashes_are_forgotten_after_thirty_days_also_with_descriptions_off(): void
+    {
+        $this->app();
+        foreach ([self::HASH => 31, self::OTHER_HASH => 29] as $hash => $days) {
+            $this->database()->table(TrackerHashes::TABLE)->insert(['hash' => $hash, 'discussion_id' => 1, 'state' => 'removed', 'at' => Carbon::now()->subDays($days)]);
+        }
+
+        $this->sweepAgain();
+        $this->drainWithSweep();
+
+        $this->assertSame([self::OTHER_HASH], $this->database()->table(TrackerHashes::TABLE)->pluck('hash')->all());
+    }
+
+    #[Test]
+    public function bringing_back_the_turned_down_topics_sends_only_those(): void
+    {
+        $this->tracker->describeOn = true;
+        $this->tracker->answers = [self::HASH => 'declined'];
+        $down = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $this->startDiscussion('magnet:?xt=urn:btih:' . self::OTHER_HASH);
+        $this->tracker->answers = [];
+
+        $response = $this->send($this->request('POST', '/api/tryhackx/homepage/whitelist/scan', ['authenticatedAs' => 1, 'json' => ['cursor' => 0, 'mode' => 'describe', 'restore' => true, 'only' => 'declined']]));
         $result = json_decode((string) $response->getBody(), true);
 
-        $this->assertNull($result['describe']);
-        $this->assertCount(0, $this->tracker->calls);
-        $this->assertCount(0, $this->tracker->described);
+        $this->assertSame([true, 1, 1], [$result['done'], $result['total_posts'], $result['processed']]);
+        $this->assertSame([(int) $down['id']], array_column($this->lastDescribed(), 'discussion_id'));
+        $this->assertTrue($this->lastDescribed()[0]['restore']);
     }
 
     private function patch(string $type, int $id, array $attributes, array $relationships = []): void
@@ -1022,7 +1380,6 @@ class WhitelistSyncAfterCommitTest extends TestCase
     }
 }
 
-/** Records submits (and the transaction level at that moment) instead of calling a tracker. */
 class RecordingWhitelistClient extends TrackerWhitelistClient
 {
     /** @var array<int, array{items: array, level: int}> */
@@ -1039,21 +1396,24 @@ class RecordingWhitelistClient extends TrackerWhitelistClient
     public ?bool $withdraw = true;
     public ?bool $tags = null;
     public array $answers = [];
+    public ?\Closure $onSubmit = null;
+    public bool $stale = false;
+    public int $maxItems = 500;
+    public array $submitAnswers = [];
 
     public function __construct()
     {
-        // No parent constructor: every method the sync path uses is overridden.
     }
 
     public function describeLimits(): array
     {
         return ['chars' => null, 'bytes' => DescriptionPayload::MAX_BYTES, 'topics' => DescriptionPayload::MAX_TOPICS,
-            'hashes' => DescriptionPayload::MAX_HASHES, 'withdraw' => $this->withdraw, 'tags' => $this->tags, 'at' => time()];
+            'hashes' => DescriptionPayload::MAX_HASHES, 'withdraw' => $this->stale ? null : $this->withdraw, 'tags' => $this->tags, 'at' => time()];
     }
 
     public function limitsStale(): bool
     {
-        return false;
+        return $this->stale;
     }
 
     public function paceDelay(int $calls = 1): int
@@ -1099,6 +1459,7 @@ class RecordingWhitelistClient extends TrackerWhitelistClient
     public function submit(array $items, string $source = 'forum', ?int $timeout = null): array
     {
         $this->calls[] = ['items' => $items, 'level' => $this->db ? $this->db->transactionLevel() : -1];
+        if ($this->onSubmit) ($this->onSubmit)();
         if ($this->fail) {
             throw new \RuntimeException('tracker down');
         }
@@ -1106,7 +1467,19 @@ class RecordingWhitelistClient extends TrackerWhitelistClient
             return ['ok' => false, 'status' => 503, 'json' => null, 'error' => $this->submitError, 'elapsed_ms' => 1];
         }
 
-        return ['ok' => true, 'status' => 200, 'json' => ['summary' => ['added' => count($items)]], 'error' => null, 'elapsed_ms' => 1];
+        if (count($items) > $this->maxItems) {
+            return ['ok' => false, 'status' => 413, 'json' => null, 'error' => 'http_413', 'elapsed_ms' => 1];
+        }
+        $summary = ['added' => 0, 'exists' => 0, 'banned' => 0, 'invalid' => 0, 'pending' => 0];
+        $results = [];
+        foreach ($items as $i => $item) {
+            preg_match('/[0-9a-f]{40}/', $item['magnet'] ?? $item['hash'], $m);
+            [$status, $error] = $this->submitAnswers[$m[0]] ?? ['added', null];
+            $summary[$status]++;
+            $results[] = ['index' => $i, 'hash' => $status === 'invalid' ? null : $m[0], 'status' => $status, 'error' => $error];
+        }
+
+        return ['ok' => true, 'status' => 200, 'json' => ['summary' => $summary, 'results' => $results], 'error' => null, 'elapsed_ms' => 1];
     }
 
     public function describeEnabled(): bool
@@ -1132,6 +1505,7 @@ class RecordingWhitelistClient extends TrackerWhitelistClient
     public function ping(?array $override = null, int $timeout = 6, ?bool $consent = null): array
     {
         $this->pings[] = ['override' => $override, 'consent' => $consent];
+        if ($consent === null) $this->stale = false;
 
         return ['ok' => true, 'status' => 200, 'json' => $this->pingJson, 'error' => null, 'elapsed_ms' => 1];
     }
@@ -1139,6 +1513,20 @@ class RecordingWhitelistClient extends TrackerWhitelistClient
     public function lastError(): ?array
     {
         return null;
+    }
+
+    public function problem(?array $override = null): ?string
+    {
+        return null;
+    }
+
+    public function sameAsSaved(?array $override): bool
+    {
+        return true;
+    }
+
+    public function forgetTracker(): void
+    {
     }
 
     public function describe(array $topics, int $maxChars, ?int $timeout = null): array
