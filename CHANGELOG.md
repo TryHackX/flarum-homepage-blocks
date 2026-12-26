@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.1] - 2026-12-26
+
+### Changed
+- README: a button at the top leads to *Support the project*. It also says plainly that the SQLite database is only for the tests, and that the extension uses the database of your forum.
+- Nothing in the code has changed.
+
 ## [2.15.0] - 2026-12-26
 
 After the update run `php flarum migrate`, turn on the new filters in *More filters* and read the topics again: *Rebuild the index*, or `php flarum homepage-blocks:reindex`.
