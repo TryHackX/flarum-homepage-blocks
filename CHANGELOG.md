@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.14.1] - 2026-12-26
+
+### Fixed
+- When a list was opened with filters in the address, or a page of a tag, a field could show another tag than the one in use. The list itself was right.
+
 ## [2.14.0] - 2026-12-26
 
 Needs Flarum 2.1. After the update run `php flarum migrate`, `php flarum homepage-blocks:reindex` and `php flarum cache:clear`. If the limit of searches is on, clear its numbers in *Limits* to get the new, gentler ones.
