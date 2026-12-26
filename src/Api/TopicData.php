@@ -9,7 +9,7 @@ use TryHackX\HomepageBlocks\Meta\MetaIndexer;
 
 class TopicData
 {
-    protected const SHOWN = ['is_series', 'size_bytes', 'year_start', 'year_end', 'duration_min', 'seasons', 'episodes', 'quality', 'source', 'language'];
+    protected const SHOWN = ['is_series', 'size_bytes', 'year_start', 'year_end', 'duration_min', 'seasons', 'episodes', 'quality', 'source', 'video', 'language'];
 
     public function __construct(protected ConnectionInterface $db, protected MetaCorrections $corrections)
     {

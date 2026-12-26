@@ -26,7 +26,7 @@ export default class TopicDataModal extends FormModal {
 
     this.manual = manual;
     this.values = Object.fromEntries(
-      ['year_start', 'year_end', 'duration_min', 'seasons', 'episodes', 'quality', 'source', 'language'].map((name) => [name, values[name] ?? ''])
+      ['year_start', 'year_end', 'duration_min', 'seasons', 'episodes', 'quality', 'source', 'video', 'language'].map((name) => [name, values[name] ?? ''])
     );
     this.values.size = values.size_bytes ? String(Math.round((values.size_bytes / GB) * 100) / 100) : '';
     this.values.kind = values.is_series === 1 ? 'series' : values.is_series === 0 ? 'movie' : manual.includes('is_series') ? 'other' : '';
@@ -57,7 +57,7 @@ export default class TopicDataModal extends FormModal {
               other: forumText('data_other'),
             })}
             {['size', 'year_start', 'year_end'].map((name) => this.number(name))}
-            {['quality', 'source'].map((id) =>
+            {['quality', 'source', 'video'].map((id) =>
               this.choice(id, libText('field_' + id), Object.fromEntries(CHOICES[id].map((value) => [value, choiceName(id, value)])))
             )}
             {this.field(

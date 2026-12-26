@@ -16,9 +16,9 @@ final class MetaIndexer
     public const BUDGET_SEC = 12.0;
 
     private const COLUMNS = ['size_bytes', 'size_source', 'is_series', 'seasons', 'episodes', 'year_start', 'year_end',
-        'duration_min', 'imdb_rating', 'filmweb_rating', 'quality', 'source', 'language', 'signature', 'indexed_at'];
+        'duration_min', 'imdb_rating', 'filmweb_rating', 'quality', 'source', 'video', 'language', 'signature', 'indexed_at'];
 
-    public const CHOICES = ['quality' => 'quality', 'mediaSource' => 'source', 'mediaLanguage' => 'language'];
+    public const CHOICES = ['quality' => 'quality', 'mediaSource' => 'source', 'videoCodec' => 'video', 'mediaLanguage' => 'language'];
 
     private ?ExtractorConfig $config = null;
 

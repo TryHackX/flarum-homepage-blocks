@@ -16,6 +16,7 @@ export function shownValues({ values, manual }) {
   if (values.size_bytes) add(humanSize(values.size_bytes, app.translator.getLocale()), 'size_bytes');
   if (values.quality) add(choiceName('quality', values.quality), 'quality');
   if (values.source) add(choiceName('source', values.source), 'source');
+  if (values.video) add(choiceName('video', values.video), 'video');
   if (values.language)
     add(
       values.language

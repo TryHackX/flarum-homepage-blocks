@@ -24,7 +24,7 @@ class FacetCounter
         'mediaType', 'createdRange', 'activeRange', 'viewsRange', 'ratingRange', 'ratingCountRange',
         'repliesRange', 'sizeRange', 'seasonsRange', 'episodesRange', 'yearRange', 'durationRange',
         'imdbRange', 'filmwebRange', 'hasMagnet', 'steamRange', 'ratedRange', 'clicksRange', 'clicksTopRange',
-        'clickedRange', 'quality', 'mediaSource', 'mediaLanguage',
+        'clickedRange', 'seedersRange', 'quality', 'mediaSource', 'videoCodec', 'mediaLanguage',
     ];
 
     public const CACHE_TTL = 60;
@@ -36,6 +36,7 @@ class FacetCounter
         'hasMagnet' => ['yes', 'no'],
         'quality' => MediaWords::QUALITIES,
         'mediaSource' => MediaWords::SOURCES,
+        'videoCodec' => MediaWords::VIDEOS,
     ];
 
     public function __construct(

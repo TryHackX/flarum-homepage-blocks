@@ -10,6 +10,7 @@ const FIELDS = [
   'is_series',
   'quality',
   'source',
+  'video',
   'language',
   'size_bytes',
   'size_source',

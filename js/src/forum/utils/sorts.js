@@ -1,5 +1,5 @@
 import app from 'flarum/forum/app';
-import { sortEnabled } from './advanced';
+import { isEnabled, sortEnabled } from './advanced';
 import { forumText } from '../../common/trans';
 
 export const hasRating = () => app.forum.attribute('tryhackxHomepageHasRating') !== undefined;
@@ -16,6 +16,7 @@ const SORTS = [
   { id: 'avg_rating', desc: 'most_rated', asc: 'least_rated', when: hasRating },
   { id: 'rating_count', desc: 'most_rating_count', asc: 'least_rating_count', when: hasRating },
   { id: 'recently_rated', desc: 'recently_rated', asc: 'oldest_rated', when: hasRating },
+  { id: 'seeders', desc: 'most_magnet_seeders', asc: 'least_magnet_seeders', when: () => isEnabled('seeders') },
   { id: 'magnet_sum', desc: 'most_magnet_clicks', asc: 'least_magnet_clicks', when: hasMagnets },
   { id: 'magnet_max', desc: 'most_magnet_clicks_single', asc: 'least_magnet_clicks_single', when: hasMagnets },
   { id: 'recently_clicked', desc: 'recently_magnet_clicked', asc: 'oldest_magnet_clicked', when: hasMagnets },
@@ -34,6 +35,8 @@ const API = {
   oldest_rated: 'last_rated_at',
   steamdb: '-steamRating',
   steamdb_asc: 'steamRating',
+  most_magnet_seeders: '-magnetSeeders',
+  least_magnet_seeders: 'magnetSeeders',
   most_magnet_clicks: '-magnetClicksTotal',
   least_magnet_clicks: 'magnetClicksTotal',
   most_magnet_clicks_single: '-magnetClicksMax',

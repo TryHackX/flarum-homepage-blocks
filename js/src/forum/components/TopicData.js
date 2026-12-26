@@ -15,21 +15,24 @@ export default class TopicData extends Component {
     return (
       <div className="HomepageTopicData">
         <Icon name="fas fa-table-list" />
-        {values.length ? (
-          values.map(({ text, manual }) => (
-            <span className={classList('HomepageTopicData-value', { 'is-manual': manual })} title={manual ? forumText('data_manual') : undefined}>
-              {text}
-            </span>
-          ))
-        ) : (
-          <span>{forumText('data_none')}</span>
-        )}
-        <Button
-          className="Button Button--link"
-          onclick={() => app.modal.show(() => import('./TopicDataModal'), { discussion, onsave: () => (post.freshness = new Date()) })}
-        >
-          {forumText('data_correct')}
-        </Button>
+        <div className="HomepageTopicData-values">
+          {values.length ? (
+            values.map(({ text, manual }) => (
+              <span className={classList('HomepageTopicData-value', { 'is-manual': manual })} title={manual ? forumText('data_manual') : undefined}>
+                {text}
+              </span>
+            ))
+          ) : (
+            <span>{forumText('data_none')}</span>
+          )}
+          <Button
+            className="Button Button--ua-reset HomepageTopicData-value HomepageTopicData-correct"
+            icon="fas fa-pen"
+            onclick={() => app.modal.show(() => import('./TopicDataModal'), { discussion, onsave: () => (post.freshness = new Date()) })}
+          >
+            {forumText('data_correct')}
+          </Button>
+        </div>
       </div>
     );
   }

@@ -6,7 +6,7 @@ use TryHackX\HomepageBlocks\Service\MagnetExtractor;
 
 final class MetaExtractor
 {
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     public const MAX_SIZE_BYTES = 9_000_000_000_000_000;
 

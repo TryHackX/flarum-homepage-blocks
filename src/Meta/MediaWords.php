@@ -6,6 +6,7 @@ final class MediaWords
 {
     public const QUALITIES = ['2160p', '1440p', '1080p', '720p', '576p', '480p'];
     public const SOURCES = ['remux', 'bluray', 'web', 'hdtv', 'dvd', 'cam'];
+    public const VIDEOS = ['av1', 'h265', 'h264', 'vp9', 'mpeg4', 'mpeg2'];
     public const LANGUAGE = '/^[a-z]{2,8}$/';
 
     private const QUALITY_WORDS = [
@@ -26,9 +27,18 @@ final class MediaWords
         'dvd' => 'dvd[ -]?rip|dvd[ -]?r|dvd[59]?',
     ];
 
+    private const VIDEO_WORDS = [
+        'av1' => 'av1',
+        'h265' => 'hevc|[hx][ .]?265',
+        'h264' => 'avc|[hx][ .]?264',
+        'vp9' => 'vp9',
+        'mpeg4' => 'xvid|divx|mpeg-?4',
+        'mpeg2' => 'mpeg-?2',
+    ];
+
     /**
      * @param array<string, array<int, string>> $languages code => words
-     * @return array{quality: ?string, source: ?string, language: ?string}
+     * @return array{quality: ?string, source: ?string, video: ?string, language: ?string}
      */
     public static function read(string $title, array $languages): array
     {
@@ -44,6 +54,7 @@ final class MediaWords
         return [
             'quality' => self::first($rest, self::QUALITY_WORDS),
             'source' => self::first($rest, self::SOURCE_WORDS),
+            'video' => self::first($rest, self::VIDEO_WORDS),
             'language' => $spoken ? ','.implode(',', array_slice($spoken, 0, 6)).',' : null,
         ];
     }

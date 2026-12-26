@@ -6,6 +6,7 @@ export const GROUPS = ['release', 'community', 'dates'];
 export const FIELDS = [
   { id: 'quality', key: 'quality', kind: 'choice', group: 'release' },
   { id: 'source', key: 'mediaSource', kind: 'choice', group: 'release' },
+  { id: 'video', key: 'videoCodec', kind: 'choice', group: 'release' },
   { id: 'language', key: 'mediaLanguage', kind: 'choice', group: 'release' },
   { id: 'size', key: 'sizeRange', kind: 'size', group: 'release' },
   { id: 'year', key: 'yearRange', kind: 'int', group: 'release', placeholderFrom: '1990', placeholderTo: '2025' },
@@ -20,6 +21,7 @@ export const FIELDS = [
   { id: 'rated', key: 'ratedRange', kind: 'date', group: 'community' },
   { id: 'views', key: 'viewsRange', kind: 'int', group: 'community' },
   { id: 'replies', key: 'repliesRange', kind: 'int', group: 'community' },
+  { id: 'seeders', key: 'seedersRange', kind: 'int', group: 'community', placeholderFrom: '1' },
   { id: 'clicks', key: 'clicksRange', kind: 'int', group: 'community' },
   { id: 'clicks_top', key: 'clicksTopRange', kind: 'int', group: 'community' },
   { id: 'clicked', key: 'clickedRange', kind: 'date', group: 'community' },

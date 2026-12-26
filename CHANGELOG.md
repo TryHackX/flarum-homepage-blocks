@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.0] - 2026-12-26
+
+After the update run `php flarum migrate`, turn on the new filters in *More filters* and read the topics again: *Rebuild the index*, or `php flarum homepage-blocks:reindex`.
+
+### Added
+- **A filter by the number of seeders**, for example only topics that somebody shares now, and sorting by it. It needs Magnet Link 2.11 with the numbers on the list, and only people who can see magnets have it.
+- **A filter by the video codec**, read from the title: H.265 (HEVC), H.264 (AVC), AV1, VP9, MPEG-4 and MPEG-2. The codec is also shown under the post and can be corrected.
+
+### Changed
+- *Correct* under a post looks like the values beside it and wraps together with them.
+
+### Fixed
+- When the data of a topic took two rows, the line between posts went through the second one.
+- The icons on the tabs of the panel are in line with their names.
+
 ## [2.14.1] - 2026-12-26
 
 ### Fixed

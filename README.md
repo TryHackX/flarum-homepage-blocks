@@ -34,7 +34,7 @@ source before you send.
 **The filter bar**
 - Search by title and author, choose tags from separate lists, say when a topic was added or rated, and pick one of up to 14 orders.
 - Tags can be split into lists of your own, for example Language, Source and Quality, so that readers can ask for “horror, in Polish, 1080p”. Every choice shows how many topics it leaves.
-- *More filters*: type (movies or series), quality, source, language, size, release year, running time, seasons, episodes, IMDb and Filmweb ratings, views, replies, ratings, magnet clicks and dates. Each one can be turned on by itself.
+- *More filters*: type (movies or series), quality, source, video codec, language, size, release year, running time, seasons, episodes, IMDb and Filmweb ratings, views, replies, ratings, seeders, magnet clicks and dates. Each one can be turned on by itself.
 - Labels of the filters in use stand above the list. One click takes one of them off.
 - Filters stay when you come back from a topic, and they are in the address, so a list can be bookmarked or sent to someone. Signed-in people can save up to 10 lists of their own.
 - An RSS feed of every list (off by default). It shows what a guest can see, never a magnet link.
@@ -48,7 +48,7 @@ source before you send.
 
 **For authors and moderators**
 - A pasted torrent that already has a topic is pointed out in the editor, before publishing. It does not stop anyone.
-- Type, year, size, quality and language are read from the title and the first post. Authors and moderators can correct them (off by default), and the correction stays.
+- Type, year, size, quality, codec and language are read from the title and the first post. Authors and moderators can correct them (off by default), and the correction stays.
 - Own limits for the length of titles and posts.
 
 **Sending to tryhackx-tracker** (off by default)
@@ -119,7 +119,7 @@ On servers with PHP-FPM, FrankenPHP or LiteSpeed the sending happens after the p
 
 ## For developers
 
-The list accepts `filter[title]`, `filter[user]`, `filter[dateInterval]`, `filter[ratingInterval]`, `filter[mediaType]`, `filter[quality]`, `filter[mediaSource]`, `filter[mediaLanguage]`, `filter[hasMagnet]` and the ranges `filter[sizeRange]=1GB..20GB`, `yearRange`, `durationRange`, `seasonsRange`, `episodesRange`, `imdbRange`, `filmwebRange`, `ratingRange`, `ratingCountRange`, `steamRange`, `viewsRange`, `repliesRange`, `clicksRange`, `clicksTopRange`, and with dates `createdRange`, `activeRange`, `ratedRange`, `clickedRange`. The same names work in the address of the front page and of `/discussions.rss`. A filter works only while it is turned on in the panel.
+The list accepts `filter[title]`, `filter[user]`, `filter[dateInterval]`, `filter[ratingInterval]`, `filter[mediaType]`, `filter[quality]`, `filter[mediaSource]`, `filter[videoCodec]`, `filter[mediaLanguage]`, `filter[hasMagnet]` and the ranges `filter[sizeRange]=1GB..20GB`, `yearRange`, `durationRange`, `seasonsRange`, `episodesRange`, `imdbRange`, `filmwebRange`, `ratingRange`, `ratingCountRange`, `steamRange`, `viewsRange`, `repliesRange`, `seedersRange`, `clicksRange`, `clicksTopRange`, and with dates `createdRange`, `activeRange`, `ratedRange`, `clickedRange`. The same names work in the address of the front page and of `/discussions.rss`. A filter works only while it is turned on in the panel.
 
 `GET /api/tryhackx/homepage/facets` takes the same filters and answers with the number of topics for every choice.
 

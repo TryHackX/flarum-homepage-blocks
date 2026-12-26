@@ -25,7 +25,7 @@ class MetaCorrections
         'episodes' => [1, 100000],
     ];
 
-    protected const NAMES = ['size_bytes' => 'lib.field_size', 'kind' => 'lib.type', 'quality' => 'lib.field_quality', 'source' => 'lib.field_source', 'language' => 'lib.field_language'];
+    protected const NAMES = ['size_bytes' => 'lib.field_size', 'kind' => 'lib.type', 'quality' => 'lib.field_quality', 'source' => 'lib.field_source', 'video' => 'lib.field_video', 'language' => 'lib.field_language'];
 
     public function __construct(
         protected ConnectionInterface $db,
@@ -93,7 +93,7 @@ class MetaCorrections
             $data['is_series'] = ['movie' => 0, 'series' => 1, 'other' => null][$values['kind']];
         }
 
-        foreach (['quality' => MediaWords::QUALITIES, 'source' => MediaWords::SOURCES] as $name => $allowed) {
+        foreach (['quality' => MediaWords::QUALITIES, 'source' => MediaWords::SOURCES, 'video' => MediaWords::VIDEOS] as $name => $allowed) {
             if (isset($values[$name])) {
                 $this->check(in_array($values[$name], $allowed, true), $name);
                 $data[$name] = $values[$name];

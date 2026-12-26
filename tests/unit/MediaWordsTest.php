@@ -29,7 +29,27 @@ class MediaWordsTest extends TestCase
     #[DataProvider('titles')]
     public function quality_source_and_language_come_from_the_title(string $title, ?string $quality, ?string $source, ?string $language): void
     {
-        $this->assertSame(compact('quality', 'source', 'language'), MediaWords::read($title, ExtractorConfig::defaults()->languages));
+        $read = MediaWords::read($title, ExtractorConfig::defaults()->languages);
+        unset($read['video']);
+
+        $this->assertSame(compact('quality', 'source', 'language'), $read);
+    }
+
+    #[Test]
+    public function the_codec_comes_from_the_title(): void
+    {
+        $titles = [
+            'Outer Banks (2020 - 2026) [88.23 GiB] [AVC 3 087 kb/s - 20.0 Mb/s] [E-AC-3 640 kb/s]' => 'h264',
+            '1917 (2019) [2160p 10 bits HDR] [HEVC 21.4 Mbs]' => 'h265',
+            'Film (2024) [1080p x265]' => 'h265',
+            'Film (2024) 1080p H.264' => 'h264',
+            'Film (2024) [2160p] [AV1]' => 'av1',
+            'Stary film [DVDRip] [XviD]' => 'mpeg4',
+            'Koncert (1999) [MPEG-2 6 000 kb/s]' => 'mpeg2',
+            'Zwykły temat bez niczego' => null,
+        ];
+
+        $this->assertSame($titles, array_combine(array_keys($titles), array_map(fn (string $title): ?string => MediaWords::read($title, [])['video'], array_keys($titles))));
     }
 
     #[Test]

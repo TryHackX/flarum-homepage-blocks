@@ -13,13 +13,13 @@ final class AdvancedSettings
     public const FILTERS = [
         'type', 'created', 'active', 'views', 'rating', 'rating_count', 'replies',
         'size', 'seasons', 'episodes', 'year', 'duration', 'imdb', 'filmweb', 'magnet',
-        'steam', 'rated', 'clicks', 'clicks_top', 'clicked',
-        'quality', 'source', 'language',
+        'steam', 'rated', 'clicks', 'clicks_top', 'clicked', 'seeders',
+        'quality', 'source', 'video', 'language',
     ];
 
-    public const META_FILTERS = ['type', 'size', 'seasons', 'episodes', 'year', 'duration', 'imdb', 'filmweb', 'quality', 'source', 'language'];
+    public const META_FILTERS = ['type', 'size', 'seasons', 'episodes', 'year', 'duration', 'imdb', 'filmweb', 'quality', 'source', 'video', 'language'];
 
-    public const CHOICES = ['quality' => 'quality', 'source' => 'mediaSource', 'language' => 'mediaLanguage'];
+    public const CHOICES = ['quality' => 'quality', 'source' => 'mediaSource', 'video' => 'videoCodec', 'language' => 'mediaLanguage'];
 
     public const REQUIRES = [
         'views' => 'fof-discussion-views',
@@ -31,7 +31,10 @@ final class AdvancedSettings
         'clicks' => 'tryhackx-magnet-link',
         'clicks_top' => 'tryhackx-magnet-link',
         'clicked' => 'tryhackx-magnet-link',
+        'seeders' => 'tryhackx-magnet-link',
     ];
+
+    public const SEEDERS_ON_LIST = 'tryhackx-magnet-link.list_seeders';
 
     public const TYPE_PLACEMENTS = ['button', 'main', 'panel'];
 
@@ -55,7 +58,7 @@ final class AdvancedSettings
     {
         $needs = self::REQUIRES[$id] ?? null;
 
-        return $needs === null || $this->extensions->isEnabled($needs);
+        return ($needs === null || $this->extensions->isEnabled($needs)) && ($id !== 'seeders' || (bool) $this->settings->get(self::SEEDERS_ON_LIST));
     }
 
     public function sortEnabled(string $id): bool

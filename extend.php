@@ -73,7 +73,7 @@ $settings = $default($settings, false, [
     'stats_enabled', 'external_stats_enabled', 'ratelimit_enabled', 'title_length_enabled', 'content_length_enabled', 'whitelist_sync_enabled', 'whitelist_describe_enabled', 'whitelist_image_copy',
     'whitelist_require_tracker', 'whitelist_detect_bare_hashes', 'adv_f_type', 'adv_f_created', 'adv_f_active', 'adv_f_views', 'adv_f_rating', 'adv_f_rating_count',
     'adv_f_replies', 'adv_f_size', 'adv_f_seasons', 'adv_f_episodes', 'adv_f_year', 'adv_f_duration', 'adv_f_imdb', 'adv_f_filmweb',
-    'adv_f_magnet', 'adv_f_steam', 'adv_f_rated', 'adv_f_clicks', 'adv_f_clicks_top', 'adv_f_clicked', 'adv_f_quality', 'adv_f_source',
+    'adv_f_magnet', 'adv_f_steam', 'adv_f_rated', 'adv_f_clicks', 'adv_f_clicks_top', 'adv_f_clicked', 'adv_f_quality', 'adv_f_source', 'adv_f_video', 'adv_f_seeders',
     'adv_f_language',
 ]);
 $settings = $default($settings, '', [
@@ -153,6 +153,7 @@ return [
         ->addFilter(DiscussionSearcher::class, Advanced\MediaTypeFilter::class)
         ->addFilter(DiscussionSearcher::class, Advanced\QualityFilter::class)
         ->addFilter(DiscussionSearcher::class, Advanced\SourceFilter::class)
+        ->addFilter(DiscussionSearcher::class, Advanced\VideoFilter::class)
         ->addFilter(DiscussionSearcher::class, Advanced\LanguageFilter::class)
         ->addFilter(DiscussionSearcher::class, Advanced\CreatedRangeFilter::class)
         ->addFilter(DiscussionSearcher::class, Advanced\ActiveRangeFilter::class)
@@ -225,6 +226,7 @@ return [
                 ->addFilter(DiscussionSearcher::class, Advanced\HasMagnetFilter::class)
                 ->addFilter(DiscussionSearcher::class, Advanced\MagnetClicksRangeFilter::class)
                 ->addFilter(DiscussionSearcher::class, Advanced\MagnetTopClicksRangeFilter::class)
-                ->addFilter(DiscussionSearcher::class, Advanced\MagnetClickedRangeFilter::class),
+                ->addFilter(DiscussionSearcher::class, Advanced\MagnetClickedRangeFilter::class)
+                ->addFilter(DiscussionSearcher::class, Advanced\SeedersRangeFilter::class),
         ]),
 ];

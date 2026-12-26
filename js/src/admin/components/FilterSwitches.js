@@ -8,8 +8,8 @@ import { PREFIX, isOn, t } from '../utils/settings';
 const RATING = 'tryhackx-topic-rating';
 const MAGNET = 'tryhackx-magnet-link';
 const GROUPS = {
-  release: ['type', 'quality', 'source', 'language', 'size', 'year', 'duration', 'seasons', 'episodes', 'imdb', 'filmweb'],
-  community: ['steam', 'rating', 'rating_count', 'rated', 'views', 'replies', 'clicks', 'clicks_top', 'clicked', 'magnet'],
+  release: ['type', 'quality', 'source', 'video', 'language', 'size', 'year', 'duration', 'seasons', 'episodes', 'imdb', 'filmweb'],
+  community: ['steam', 'rating', 'rating_count', 'rated', 'views', 'replies', 'magnet', 'seeders', 'clicks', 'clicks_top', 'clicked'],
   dates: ['created', 'active'],
 };
 const NEEDS = {
@@ -22,6 +22,7 @@ const NEEDS = {
   clicks_top: MAGNET,
   clicked: MAGNET,
   magnet: MAGNET,
+  seeders: MAGNET,
 };
 
 export const FROM_INDEX = [...GROUPS.release.map((id) => 'adv_f_' + id), 'adv_sort_size', 'adv_sort_year'];
