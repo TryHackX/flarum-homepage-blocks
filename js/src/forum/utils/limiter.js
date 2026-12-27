@@ -30,20 +30,15 @@ export function showLimit(seconds, again) {
  */
 export async function askLimiter(filter) {
   try {
-    const response = await fetch(
-      app.forum.attribute('apiUrl') + '/tryhackx/homepage/points/check?' + m.buildQueryString({ action: 'search', filter }),
-      {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json', 'X-CSRF-Token': app.session.csrfToken },
-      }
-    );
-    const body = await response.json().catch(() => ({}));
+    await app.request({
+      method: 'POST',
+      url: app.forum.attribute('apiUrl') + '/tryhackx/homepage/points/check',
+      params: { action: 'search', filter },
+      errorHandler: () => {},
+    });
 
-    if (response.ok) return { ok: true };
-
-    return response.status === 429 ? { wait: Math.max(1, Number(body.retry_after) || 1) } : {};
-  } catch {
-    return {};
+    return { ok: true };
+  } catch (error) {
+    return error?.status === 429 ? { wait: Math.max(1, Number(error.response?.retry_after) || 1) } : {};
   }
 }

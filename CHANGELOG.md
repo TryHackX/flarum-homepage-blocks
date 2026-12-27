@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.4] - 2026-12-27
+
+### Changed
+- The question whether a search has to wait goes through Flarum's own request function, like every other question of this extension. Flarum adds the token against forged requests there, so a future change of that token will not break the limit of searches.
+
 ## [2.15.3] - 2026-12-27
 
 ### Changed
