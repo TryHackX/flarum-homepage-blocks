@@ -4,7 +4,6 @@ namespace TryHackX\HomepageBlocks\Api\Controller;
 
 use Flarum\Discussion\Discussion;
 use Flarum\Http\RequestUtil;
-use Flarum\Post\Post;
 use Illuminate\Support\Carbon;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -42,6 +41,7 @@ class WhitelistStatusController implements RequestHandlerInterface
         $limits = $this->client->describeLimits();
         $removed = ($request->getQueryParams()['hashes'] ?? null) === 'removed';
         $this->sync->schedule(false);
+        if (!$this->sync->worksInBackground()) $this->hashes->lookForRemoved(microtime(true) + TrackerSync::INLINE_BUDGET_SEC);
         return new JsonResponse([
             'enabled' => $this->client->isEnabled(),
             'describe' => [
@@ -53,7 +53,7 @@ class WhitelistStatusController implements RequestHandlerInterface
             'queue' => $this->queue->stats(),
             'problems' => $this->problems(),
             'problem' => $this->client->problem(),
-            'hashes' => ['counts' => $this->hashes->counts(), 'latest' => $this->latestHashes($removed ? self::REMOVED : self::PROBLEMS, $removed ? 'removed' : null)],
+            'hashes' => ['counts' => $this->hashes->counts(), 'waiting' => $this->hashes->waitingToBeLookedFor(), 'latest' => $this->latestHashes($removed ? self::REMOVED : self::PROBLEMS, $removed ? 'removed' : null)],
             'consent' => ['wanted' => $this->sync->consentWanted(), 'confirmed' => $this->sync->consentConfirmed()],
             'cooldown' => $this->client->cooldown(),
             'last_error' => $this->client->lastError(),
@@ -65,17 +65,6 @@ class WhitelistStatusController implements RequestHandlerInterface
     private function latestHashes(int $limit, ?string $state): array
     {
         $rows = $this->hashes->latest($limit, $state);
-        $still = [];
-        foreach (array_chunk(array_column(array_filter($rows, fn ($row) => $row->state === 'removed'), 'hash'), 50) as $hashes) {
-            $posts = Post::query()->where('type', 'comment')->whereNull('hidden_at')->whereHas('discussion', fn ($q) => $q->whereNull('hidden_at'))
-                ->where(function ($q) use ($hashes) {
-                    foreach ($hashes as $hash) $q->orWhere('content', 'like', '%' . $hash . '%');
-                })->pluck('content');
-            foreach ($posts as $content) {
-                foreach ($hashes as $hash) if (stripos($content, $hash) !== false) $still[$hash] = true;
-            }
-        }
-        $rows = array_filter($rows, fn ($row) => $row->state !== 'removed' || !isset($still[$row->hash]));
         $discussions = Discussion::query()->whereIn('id', array_column($rows, 'discussion_id'))->get(['id', 'title', 'slug'])->keyBy('id');
 
         return array_values(array_map(fn ($row) => [

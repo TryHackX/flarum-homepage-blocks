@@ -57,6 +57,11 @@ class TrackerSync
         });
     }
 
+    public function worksInBackground(): bool
+    {
+        return static::finisher() !== null || $this->schedulerRuns();
+    }
+
     protected function atEnd(callable $fn): void
     {
         register_shutdown_function($fn);
@@ -108,6 +113,11 @@ class TrackerSync
     {
         $t0 = microtime(true);
         $out = ['ran' => true, 'synced' => 0, 'retried' => 0];
+        try {
+            $this->hashes->lookForRemoved($t0 + $budget);
+        } catch (\Throwable $e) {
+            $this->logOnce('looking for removed torrents in the posts failed: ' . $e->getMessage());
+        }
         if ($this->client->inCooldown()) return $out;
         $this->deliverConsent();
         if ($sweep && !$this->client->inCooldown()) {

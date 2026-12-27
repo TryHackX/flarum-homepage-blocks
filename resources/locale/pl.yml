@@ -276,6 +276,7 @@ tryhackx-homepage-blocks:
       problems: "Tematy z problemem"
       refused: "Torrenty, których tracker nie obsługuje"
       removed: "Torrenty ze skasowanych i ukrytych postów"
+      removed_waiting: "Forum sprawdza, czy torrenty z usuniętych lub ukrytych postów ({count}) są jeszcze w innych postach. Odśwież za chwilę."
       removed_help: "Tracker dalej je obsługuje. Forum pamięta je przez 30 dni, żeby dało się je zdjąć."
       ask: "Poproś o zdjęcie"
       ask_reason: "Powód dla moderatorów trackera (może być pusty):"

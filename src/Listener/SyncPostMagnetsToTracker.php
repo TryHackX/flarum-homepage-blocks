@@ -98,7 +98,7 @@ class SyncPostMagnetsToTracker
             $this->queue->enqueue((int) $event->post->discussion_id, TrackerQueue::DESCRIBE);
             $this->sync->schedule();
         });
-        $this->safely(fn () => $this->gone($event->post));
+        $this->safely(fn () => $this->lookFor($this->gone($event->post)));
     }
 
     public function postDeleted(PostDeleted $event): void
@@ -110,7 +110,7 @@ class SyncPostMagnetsToTracker
             $this->queue->enqueue((int) $post->discussion_id, TrackerQueue::DESCRIBE);
             $this->sync->schedule();
         });
-        $this->safely(fn () => $this->gone($event->post));
+        $this->safely(fn () => $this->lookFor($this->gone($event->post)));
     }
 
     public function discussionDeleting(DiscussionDeleting $event): void
@@ -129,8 +129,8 @@ class SyncPostMagnetsToTracker
 
     public function discussionHidden(object $event): void
     {
-        $this->enqueueDiscussion($event->discussion ?? null, TrackerQueue::DESCRIBE);
         if ($event instanceof DiscussionHidden) $this->safely(fn () => $this->goneTopic($event->discussion));
+        $this->enqueueDiscussion($event->discussion ?? null, TrackerQueue::DESCRIBE);
     }
 
     public function discussionChanged(object $event): void
@@ -153,17 +153,26 @@ class SyncPostMagnetsToTracker
         });
     }
 
-    private function gone(mixed $post): void
+    private function lookFor(bool $removed): void
     {
-        if (!$post instanceof CommentPost || !$this->client->isEnabled() || !empty($post->is_private) || !empty($post->is_approved_silently)) return;
-        $this->hashes->removed((int) $post->discussion_id, (int) $post->id, $this->magnets->hashesIn(PostSource::raw($post)));
+        if ($removed) $this->sync->schedule();
+    }
+
+    private function gone(mixed $post): bool
+    {
+        if (!$post instanceof CommentPost || !$this->client->isEnabled() || !empty($post->is_private) || !empty($post->is_approved_silently)) return false;
+        $hashes = $this->magnets->hashesIn(PostSource::raw($post));
+        $this->hashes->removed((int) $post->discussion_id, (int) $post->id, $hashes);
+        return $hashes !== [];
     }
 
     private function editedOut(Revised $event): void
     {
         $post = $event->post;
         if (!$this->client->isEnabled() || $post->hidden_at !== null || !empty($post->is_private)) return;
-        $this->hashes->removed((int) $post->discussion_id, (int) $post->id, array_diff($this->magnets->hashesIn($event->oldContent), $this->magnets->hashesIn((string) $post->content)));
+        $hashes = array_diff($this->magnets->hashesIn($event->oldContent), $this->magnets->hashesIn((string) $post->content));
+        $this->hashes->removed((int) $post->discussion_id, (int) $post->id, $hashes);
+        $this->lookFor($hashes !== []);
     }
 
     private function goneTopic(Discussion $discussion): void

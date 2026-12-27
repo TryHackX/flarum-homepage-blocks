@@ -25,7 +25,7 @@ class WhitelistRemovalController implements RequestHandlerInterface
         $hash = MagnetExtractor::normalizeHash(is_string($body['hash'] ?? null) ? $body['hash'] : '');
         $row = $hash === null ? null : $this->hashes->find($hash);
 
-        if ($row === null || $row->state !== TrackerHashes::REMOVED) {
+        if ($row === null || $row->state !== TrackerHashes::REMOVED || $row->detail === TrackerHashes::ELSEWHERE) {
             return new JsonResponse(['ok' => false, 'error' => 'not_found'], 404);
         }
 

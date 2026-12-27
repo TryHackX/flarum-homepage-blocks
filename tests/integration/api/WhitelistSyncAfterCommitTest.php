@@ -10,6 +10,7 @@ use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Connection;
@@ -1016,6 +1017,55 @@ class WhitelistSyncAfterCommitTest extends TestCase
 
         $this->assertLessThanOrEqual(20, count($this->syncState()['hashes']['latest']));
         $this->assertCount(58, $this->syncState(['hashes' => 'removed'])['hashes']['latest'], 'without the two of another topic');
+    }
+
+    #[Test]
+    public function a_removed_hash_is_looked_for_once_and_never_by_the_panel(): void
+    {
+        $first = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH . ' magnet:?xt=urn:btih:' . self::OTHER_HASH);
+        $second = $this->startDiscussion('magnet:?xt=urn:btih:' . self::HASH);
+        $searches = 0;
+        $this->database()->listen(function ($query) use (&$searches): void {
+            $searches += str_contains($query->sql, 'posts') && str_contains($query->sql, ' like ') ? 1 : 0;
+        });
+
+        $this->patch('discussions', (int) $first['id'], ['isHidden' => true]);
+        $this->assertSame(1, $searches);
+        $state = $this->syncState()['hashes'];
+        $this->assertSame([[self::OTHER_HASH], 1, 0], [array_column($state['latest'], 'hash'), $state['counts']['removed'], $state['waiting']]);
+        $this->syncState(['hashes' => 'removed']);
+        $this->drainWithSweep();
+        $this->assertSame(1, $searches, 'neither the panel nor the next round reads the posts again');
+        $this->assertSame(404, $this->askForRemoval(self::HASH), 'another topic still has it');
+
+        $this->patch('discussions', (int) $second['id'], ['isHidden' => true]);
+        $this->assertSame(2, $searches);
+        $this->assertSame(2, $this->syncState()['hashes']['counts']['removed']);
+    }
+
+    #[Test]
+    public function hashes_from_an_older_version_wait_for_the_next_round(): void
+    {
+        $cache = $this->app()->getContainer()->make(Repository::class);
+        $cache->forever('flarum:schedule:last_run', Carbon::now());
+        $this->database()->table(TrackerHashes::TABLE)->insert(['hash' => self::HASH, 'discussion_id' => 1, 'state' => 'removed', 'at' => Carbon::now()]);
+
+        $state = $this->syncState()['hashes'];
+        $this->assertSame([[], 0, 1], [$state['latest'], $state['counts']['removed'], $state['waiting']]);
+
+        $this->drainWithSweep();
+        $state = $this->syncState()['hashes'];
+        $this->assertSame([[self::HASH], 1, 0], [array_column($state['latest'], 'hash'), $state['counts']['removed'], $state['waiting']]);
+
+        $cache->forget('flarum:schedule:last_run');
+        $this->database()->table(TrackerHashes::TABLE)->insert(['hash' => self::OTHER_HASH, 'discussion_id' => 1, 'state' => 'removed', 'at' => Carbon::now()]);
+        $state = $this->syncState()['hashes'];
+        $this->assertSame([2, 0], [$state['counts']['removed'], $state['waiting']], 'where nothing works later, the panel looks itself');
+    }
+
+    private function askForRemoval(string $hash): int
+    {
+        return $this->send($this->request('POST', '/api/tryhackx/homepage/whitelist/removal', ['authenticatedAs' => 1, 'json' => ['hash' => $hash]]))->getStatusCode();
     }
 
     #[Test]

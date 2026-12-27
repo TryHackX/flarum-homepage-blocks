@@ -58,6 +58,7 @@ export default class SyncState extends Component {
         ' · ',
         this.topic(row),
       ]),
+      status.hashes.waiting ? <div className="helpText">{t('state.removed_waiting', { count: amount(status.hashes.waiting) })}</div> : null,
       this.removed(removed, status.hashes.counts.removed),
       this.checks(status),
     ];
