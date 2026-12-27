@@ -9,7 +9,7 @@ class FieldLengthModifier
 {
     public const CORE_CONTENT_MAX_LENGTH = 63000;
 
-    private static bool $overrideFailureLogged = false;
+    protected bool $told = false;
 
     public function __construct(
         protected SettingsRepositoryInterface $settings,
@@ -102,13 +102,12 @@ class FieldLengthModifier
                 $field->maxLength($max);
             }
         } catch (\Throwable $e) {
-            if (! self::$overrideFailureLogged) {
-                self::$overrideFailureLogged = true;
+            if (! $this->told) {
+                $this->told = true;
                 try {
                     $this->logger->warning(
-                        '[tryhackx-homepage-blocks] Nie udało się nadpisać reguł długości pola '
-                        . '(zmiana publicznego API schematu Flarum?). Limity długości tytułu/treści '
-                        . 'mogą nie być egzekwowane.',
+                        '[tryhackx-homepage-blocks] The length limits of titles and posts from the settings do not work, '
+                        . 'Flarum keeps its own. The schema API of Flarum has probably changed.',
                         ['exception' => $e]
                     );
                 } catch (\Throwable $ignored) {

@@ -39,6 +39,9 @@ class FacetCounter
         'videoCodec' => MediaWords::VIDEOS,
     ];
 
+    /** @var array<string, int> */
+    protected array $totals = [];
+
     public function __construct(
         protected Container $container,
         protected ConnectionInterface $db,
@@ -65,6 +68,7 @@ class FacetCounter
         }
 
         $compute = function () use ($actor, $filters, $picked, $slugs, $mediaTypes, $choices, $tags): array {
+            $this->totals = [];
             $visibleTags = array_values($tags);
             $everything = $this->withTags($filters, ...array_values($slugs));
             $counts = [];
@@ -197,6 +201,13 @@ class FacetCounter
     }
 
     protected function total(User $actor, array $filters, DatabaseSearchState $state): int
+    {
+        ksort($filters);
+
+        return $this->totals[json_encode($filters, JSON_THROW_ON_ERROR)] ??= $this->countAll($actor, $filters, $state);
+    }
+
+    protected function countAll(User $actor, array $filters, DatabaseSearchState $state): int
     {
         if (! $state->getActiveFilters() && class_exists(HideHiddenTagsFromAllDiscussionsPage::class)
             && $this->extensions->isEnabled('flarum-tags')) {

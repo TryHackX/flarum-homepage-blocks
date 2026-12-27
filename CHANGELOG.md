@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.2] - 2026-12-27
+
+### Changed
+- The numbers next to the filters need fewer queries: the same total is counted once, not again for every filter that nobody has picked.
+- The warning in the log about length limits that do not work is in English.
+- The tools that build the scripts are up to date, `npm audit` reports nothing.
+- `composer.json` also names Approval and Nicknames as extensions that this one works with when they are there.
+
 ## [2.15.1] - 2026-12-26
 
 ### Changed

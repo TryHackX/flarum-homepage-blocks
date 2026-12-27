@@ -59,7 +59,9 @@
             "optional-dependencies": [
                 "tryhackx/flarum-topic-rating",
                 "tryhackx/flarum-magnet-link",
-                "fof/discussion-views"
+                "fof/discussion-views",
+                "flarum/approval",
+                "flarum/nicknames"
             ]
         }
     },
