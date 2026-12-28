@@ -10,9 +10,14 @@ use TryHackX\HomepageBlocks\Http\TrackerWhitelistClient;
 class PostTrackerState
 {
     /**
-     * @var array<int, array<int, array<int, array{hash: string, state: string, note: ?string}>>>
+     * @var array<int, int> ids of the posts nobody has looked up yet
      */
-    protected array $topics = [];
+    protected array $waiting = [];
+
+    /**
+     * @var array<int, array<int, array{hash: string, state: string, note: ?string}>>
+     */
+    protected array $found = [];
 
     public function __construct(protected ConnectionInterface $db, protected TrackerWhitelistClient $client, protected ForumMagnets $magnets)
     {
@@ -24,19 +29,36 @@ class PostTrackerState
     }
 
     /**
-     * @return array<int, array{hash: string, state: string, note: ?string}>
+     * @return \Closure(): array<int, array{hash: string, state: string, note: ?string}> Flarum calls it after the last post of the list, so one query serves them all
      */
-    public function of(Post $post): array
+    public function of(Post $post): \Closure
     {
-        $topic = $this->topics[$post->discussion_id] ??= $this->db->table(ForumMagnets::TABLE.' as magnets')
-            ->join(TrackerHashes::TABLE.' as hashes', 'hashes.hash', '=', 'magnets.hash')
-            ->where('magnets.discussion_id', $post->discussion_id)
-            ->where('hashes.state', '!=', TrackerHashes::REMOVED)
-            ->get(['magnets.post_id', 'magnets.hash', 'hashes.state', 'hashes.note'])
-            ->groupBy('post_id')
-            ->map(fn ($rows): array => $rows->map(fn (object $row): array => ['hash' => $row->hash, 'state' => $row->state, 'note' => $row->note])->all())
-            ->all();
+        $this->waiting[] = $post->id;
 
-        return $topic[$post->id] ?? [];
+        return function () use ($post): array {
+            $this->lookUp();
+
+            return $this->found[$post->id];
+        };
+    }
+
+    protected function lookUp(): void
+    {
+        if (! $this->waiting) {
+            return;
+        }
+
+        $rows = $this->db->table(ForumMagnets::TABLE.' as magnets')
+            ->join(TrackerHashes::TABLE.' as hashes', 'hashes.hash', '=', 'magnets.hash')
+            ->whereIn('magnets.post_id', $this->waiting)
+            ->where('hashes.state', '!=', TrackerHashes::REMOVED)
+            ->get(['magnets.post_id', 'magnets.hash', 'hashes.state', 'hashes.note']);
+
+        $this->found = array_fill_keys($this->waiting, []) + $this->found;
+        $this->waiting = [];
+
+        foreach ($rows as $row) {
+            $this->found[$row->post_id][] = ['hash' => $row->hash, 'state' => $row->state, 'note' => $row->note];
+        }
     }
 }

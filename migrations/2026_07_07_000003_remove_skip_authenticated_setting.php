@@ -1,14 +1,5 @@
 <?php
 
-use Illuminate\Database\Schema\Builder;
+use TryHackX\HomepageBlocks\Service\RemovedSettings;
 
-return [
-    'up' => function (Builder $schema) {
-        $schema->getConnection()->table('settings')->whereIn('key', [
-            'tryhackx-homepage-blocks.recaptcha_skip_authenticated',
-        ])->delete();
-    },
-
-    'down' => function (Builder $schema) {
-    },
-];
+return RemovedSettings::migration('recaptcha_skip_authenticated');

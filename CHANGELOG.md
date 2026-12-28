@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.5] - 2026-12-28
+
+### Changed
+- **A list of posts asks once about the state of its torrents.** Authors and moderators see under a post what the tracker did with its torrents. Until now every topic on the list asked for this separately, now one query serves the whole list. What people see is the same as before.
+
+### For developers
+- The five old migrations that delete settings nobody uses any more share one class. It says why going back does not bring those settings back.
+
 ## [2.15.4] - 2026-12-27
 
 ### Changed

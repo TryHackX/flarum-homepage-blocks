@@ -1,15 +1,8 @@
 <?php
 
-use Illuminate\Database\Schema\Builder;
+use TryHackX\HomepageBlocks\Service\RemovedSettings;
 
-return [
-    'up' => function (Builder $schema) {
-        $schema->getConnection()->table('settings')->whereIn('key', [
-            'tryhackx-homepage-blocks.external_stats_mode',
-            'tryhackx-homepage-blocks.external_stats_url',
-        ])->delete();
-    },
-
-    'down' => function (Builder $schema) {
-    },
-];
+return RemovedSettings::migration(
+    'external_stats_mode',
+    'external_stats_url',
+);
